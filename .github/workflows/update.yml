@@ -1,0 +1,101 @@
+# Runs the whole tracker on GitHub's servers: pull data, regrade, rebuild the page, publish to GitHub Pages.
+# The database (~170 MB) isn't in git: it's carried run to run in the Actions cache (private to this repo).
+# If the cache is ever lost (no run for 7+ days), run this workflow by hand with mode = bootstrap (~110 CFBD calls).
+name: Update site
+
+on:
+  schedule:                       # GitHub cron is UTC and can start a few minutes to an hour late
+    - cron: "0 */3 * * *"         # news: one Google News search, 8 a day (SerpApi free = 250/month)
+    - cron: "5 14 * * *"          # daily: transfer portal + Auburn commits (~8:05 AM Central)
+    - cron: "15 16 * * 0"         # weekly: full CFBD refresh (Sunday ~10:15 AM Central)
+  push:
+    branches: [main]              # code or recruit_status.csv edited -> just rebuild the page
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "build | news | daily | weekly | bootstrap"
+        default: build
+
+permissions:
+  contents: write                 # to push the built page to the gh-pages branch
+
+concurrency:
+  group: data                     # one run at a time, so two runs never save over each other's database
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CFBD_KEY: ${{ secrets.CFBD_KEY }}
+      SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # full history, so the page can show when recruit_status.csv was last edited
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pick what to run
+        id: mode
+        run: |
+          case "${{ github.event_name }}|${{ github.event.schedule }}" in
+            "schedule|0 */3 * * *") m=news ;;
+            "schedule|5 14 * * *")  m=daily ;;
+            "schedule|15 16 * * 0") m=weekly ;;
+            workflow_dispatch*)     m="${{ inputs.mode }}" ;;
+            *)                      m=build ;;
+          esac
+          echo "mode=$m" >> "$GITHUB_OUTPUT"
+          echo "Mode: $m"
+
+      - name: Restore database
+        uses: actions/cache/restore@v4
+        with:
+          path: auburn.db
+          key: db-${{ github.run_id }}
+          restore-keys: db-
+
+      - name: Update data and build the page
+        id: run
+        run: |
+          set -e
+          m="${{ steps.mode.outputs.mode }}"
+          if [ ! -f auburn.db ] && [ "$m" != bootstrap ]; then
+            if [ "$m" = build ]; then echo "::notice::No database yet, nothing to build"; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+            echo "::error::No saved database (cache expired?). Run this workflow by hand with mode = bootstrap."; exit 1
+          fi
+          case "$m" in
+            news)      python news.py ;;
+            daily)     python fetch.py --daily; python grades.py ;;
+            weekly)    python fetch.py; python grades.py ;;
+            bootstrap) python fetch.py --bootstrap; python grades.py 2024 2025 2026; python news.py ;;
+            build)     ;;
+            *)         echo "::error::Unknown mode '$m'"; exit 1 ;;
+          esac
+          python site.py
+
+      - name: Save database
+        if: steps.mode.outputs.mode != 'build' && steps.run.outputs.skip != '1'
+        uses: actions/cache/save@v4
+        with:
+          path: auburn.db
+          key: db-${{ github.run_id }}
+
+      - name: Publish to GitHub Pages
+        if: steps.run.outputs.skip != '1'
+        run: |
+          mkdir _site
+          cp auburn.html _site/index.html
+          cp icon-*.png manifest.webmanifest _site/
+          touch _site/.nojekyll
+          cd _site
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Auburn football tracker"
+          # one fresh commit each time, force-pushed: the branch never grows
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages

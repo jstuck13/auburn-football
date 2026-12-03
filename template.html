@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon-32.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0c2340">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Auburn">
+<title>Auburn football · position grades</title>
+<style>
+:root { --navy: #0c2340; --orange: #f26522; --ink: #1b2430; --muted: #5d6773; --line: #e3e6ea; --bg: #f5f6f8;
+        --g: #17703c; --g-bg: #e3f3e8; --y: #8a5a00; --y-bg: #fbf0d6; --r: #b3261e; --r-bg: #fbe4e2; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+header { background: var(--navy); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 14px; border-bottom: 4px solid var(--orange); }
+header img { width: 48px; height: 48px; }
+header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+header p { margin: 0; font-size: 13px; color: #c9d3df; }
+#season { font: inherit; color: #fff; background: transparent; border: 1px solid rgba(255,255,255,.35); border-radius: 6px; padding: 0 4px; cursor: pointer; }
+#season option { color: var(--ink); }
+.trend { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: -6px 0 14px; font-size: 12px; color: var(--muted); }
+.trend button.pill { border: 0; cursor: pointer; font-family: inherit; }
+.trend button.cur { outline: 2px solid currentColor; outline-offset: 1px; }
+main { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr); gap: 20px; padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 14px; } }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+.field { position: relative; height: 300px; border-radius: 10px; margin-bottom: 20px; overflow: hidden;
+         background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(255,255,255,.14) calc(10% - 1px) 10%), #3d7a47; }
+.field.st { height: 84px; }
+.los { position: absolute; left: 0; right: 0; border-top: 2px dashed rgba(242,101,34,.9); }
+.chip { position: absolute; transform: translate(-50%, -50%); background: #fff; border: 1.5px solid; border-radius: 7px;
+        padding: 4px 8px 5px; min-width: 54px; text-align: center; cursor: pointer; font: inherit; color: var(--ink);
+        box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .12s; }
+.chip:hover { transform: translate(-50%, -50%) scale(1.08); }
+.chip small { display: block; font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .03em; }
+.chip b { display: block; font-size: 19px; line-height: 1.1; }
+.chip.sel { outline: 3px solid var(--orange); outline-offset: 1px; }
+.chip.g { background: var(--g-bg); border-color: var(--g); } .chip.g b { color: var(--g); }
+.chip.y { background: var(--y-bg); border-color: #d9a21b; } .chip.y b { color: var(--y); }
+.chip.r { background: var(--r-bg); border-color: var(--r); } .chip.r b { color: var(--r); }
+@media (max-width: 600px) { .chip { min-width: 40px; padding: 2px 4px; } .chip b { font-size: 15px; } .field { height: 260px; } }
+.legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pill.g { background: var(--g-bg); color: var(--g); } .pill.y { background: var(--y-bg); color: var(--y); } .pill.r { background: var(--r-bg); color: var(--r); }
+.pill.n { background: #eef1f5; color: var(--muted); }
+#panel { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; align-self: start; position: sticky; top: 16px;
+         max-height: calc(100vh - 32px); overflow-y: auto; }
+.big { display: flex; align-items: baseline; gap: 12px; margin: 2px 0 2px; }
+.big h3 { margin: 0; font-size: 22px; }
+.big .n { font-size: 34px; font-weight: 700; margin-left: auto; }
+#tabs, #close, #scrim { display: none; }
+@media (max-width: 900px) {
+  body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  header { padding: 12px 14px; } header h1 { font-size: 18px; }
+  .off { display: none !important; }
+  #tabs { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: #fff; border-top: 1px solid var(--line);
+          padding-bottom: env(safe-area-inset-bottom); }
+  #tabs button { flex: 1; border: 0; background: none; font: 600 13px system-ui, sans-serif; color: var(--muted); padding: 12px 0 14px;
+                 border-top: 3px solid transparent; cursor: pointer; }
+  #tabs button[aria-current="page"] { color: var(--navy); border-top-color: var(--orange); }
+  #panel { position: fixed; inset: 64px 0 0 0; align-self: stretch; z-index: 30; max-height: none; border-radius: 16px 16px 0 0; border: 0;
+           padding: 52px 16px calc(24px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(12,35,64,.25);
+           transform: translateY(105%); transition: transform .25s ease-out; }
+  body.sheet { overflow: hidden; }
+  body.sheet #panel { transform: none; }
+  body.sheet #scrim { display: block; position: fixed; inset: 0; z-index: 25; background: rgba(12,35,64,.45); }
+  body.sheet #close { display: block; position: fixed; top: 74px; right: 12px; z-index: 31; border: 1px solid var(--line); background: #fff;
+                      border-radius: 999px; padding: 6px 14px; font: 600 14px system-ui, sans-serif; color: var(--ink); cursor: pointer; }
+}
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) { #panel { transition: none; } }
+.sub { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+.bar { display: grid; grid-template-columns: 96px 1fr 38px; align-items: center; gap: 10px; margin: 6px 0; font-size: 14px; }
+.bar .t { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.bar .t i { display: block; height: 100%; border-radius: 4px; }
+.bar small.w { display: block; font-size: 11px; color: var(--muted); line-height: 1.2; }
+.bar .v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.g-f { background: var(--g); } .y-f { background: #d9a21b; } .r-f { background: var(--r); }
+.metrics { margin: 2px 0 12px 106px; font-size: 13px; color: var(--muted); }
+.metrics div { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0; }
+.metrics span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+td { padding: 6px; border-bottom: 1px solid var(--line); }
+tr.click { cursor: pointer; } tr.click:hover, tr.click:focus { background: #fff4ec; outline: none; }
+tr.dim td { color: var(--muted); }
+.stars { color: var(--orange); letter-spacing: -1px; white-space: nowrap; }
+.back { background: none; border: 0; color: var(--orange); font: inherit; font-weight: 600; cursor: pointer; padding: 0; margin-bottom: 10px; }
+.kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin: 10px 0 16px; }
+.kv div { background: var(--bg); border-radius: 7px; padding: 6px 10px; }
+.kv small { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.kv b { font-size: 16px; }
+h4 { margin: 16px 0 4px; font-size: 14px; }
+.empty { color: var(--muted); font-size: 14px; }
+details { margin: -6px 0 12px; }
+summary { cursor: pointer; color: var(--orange); font-weight: 600; font-size: 13px; padding: 2px 0; }
+table.log { font-size: 13px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+table.log th, table.log td { padding: 4px 5px; white-space: nowrap; }
+table.log td small { display: block; color: var(--muted); }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-top: 20px; }
+.card .sub { margin-bottom: 8px; }
+.card.alert { margin: 0 0 16px; background: var(--y-bg); border-color: #d9a21b; font-size: 14px; }
+.card.alert ul { margin: 6px 0 0; padding-left: 18px; } .card.alert a { color: inherit; }
+.updated { font-size: 12px; color: var(--muted); margin: 2px 0 10px; }
+.updated.late { color: var(--y); font-weight: 600; }
+footer { max-width: 1400px; margin: 0 auto; padding: 4px 24px 24px; font-size: 12px; color: var(--muted); }
+footer summary { cursor: pointer; display: inline; } footer ul { margin: 6px 0 0; padding-left: 18px; }
+@media (max-width: 900px) { footer { padding: 4px 14px 16px; } }
+.news { list-style: none; margin: 0; padding: 0; }
+.news li { padding: 8px 0; border-top: 1px solid var(--line); }
+.news li:first-child { border-top: 0; }
+.news a { color: inherit; font-weight: 600; text-decoration: none; } .news a:hover { text-decoration: underline; }
+.summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.chart { position: relative; margin: 4px 0 12px; outline: none; }
+.chart:focus-visible { box-shadow: 0 0 0 2px var(--orange); border-radius: 6px; }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart text { font: 11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--muted); }
+.tip { position: absolute; top: 0; pointer-events: none; background: #fff; border: 1px solid var(--line); border-radius: 6px;
+       padding: 6px 9px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); white-space: nowrap; display: none; }
+.tip b { display: block; font-size: 15px; color: var(--ink); }
+.res-W { color: var(--g); font-weight: 600; } .res-L { color: var(--r); font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1><span id="team"></span> football · <select id="season" aria-label="Season"></select> · <span id="record"></span></h1><p>Position grades vs. every FBS team · 0–10 = FBS percentile ÷ 10</p></div>
+</header>
+<main>
+  <section>
+    <div class="card alert" id="alerts" role="status" hidden></div>
+    <div data-tab="grades">
+    <h2>Offense</h2>
+    <div class="field" id="off"><div class="los" style="top:13%"></div></div>
+    <h2>Defense</h2>
+    <div class="field" id="def"><div class="los" style="top:91%"></div></div>
+    <h2>Special teams</h2>
+    <div class="field st" id="st"></div>
+    <div class="legend">
+      <span><span class="pill g">8+</span> strength</span>
+      <span><span class="pill y">6–8</span> solid</span>
+      <span><span class="pill r">&lt;6</span> needs work</span>
+      <span>Grade = production + talent + depth · depth counts 5% per starter at the position</span>
+    </div>
+    <p class="updated" data-upd="grades"></p>
+    </div>
+    <div class="card" id="needs-card" data-tab="needs">
+      <h2>Needs board</h2>
+      <p class="updated" data-upd="needs"></p>
+      <p class="sub" id="needs-sub"></p>
+      <div id="needs"></div>
+    </div>
+    <div class="card" data-tab="match">
+      <h2>Matchup</h2>
+      <p class="updated" data-upd="grades"></p>
+      <p class="sub"><label>Opponent <select id="opp"></select></label> <span id="match-note"></span></p>
+      <div id="match"></div>
+    </div>
+    <div class="card" data-tab="season">
+      <h2>Season</h2>
+      <p class="updated" data-upd="season"></p>
+      <div id="seasonbox"></div>
+    </div>
+    <div class="card" id="news-card" data-tab="news">
+      <h2>Latest news</h2>
+      <p class="updated" data-upd="news"></p>
+      <p class="sub">Google News, checked every 3 hours · tagged when a headline names one of our recruits</p>
+      <ul class="news" id="news"></ul>
+    </div>
+  </section>
+  <aside id="panel" aria-live="polite"></aside>
+</main>
+<div id="scrim"></div>
+<button id="close" type="button" aria-label="Close details">✕ Close</button>
+<footer id="foot"></footer>
+<nav id="tabs" aria-label="Sections">
+  <button data-go="grades">Grades</button><button data-go="needs">Needs</button><button data-go="match">Matchup</button><button data-go="season">Season</button><button data-go="news">News</button>
+</nav>
+<script>
+const ALL = /*DATA*/null;  // {season: {...that season's data}}
+const SITE = /*SITE*/null;  // {version, built, changes: [[version, date, what], ...]}
+let D, current;
+const NAMES = { QB: "Quarterbacks", RB: "Running backs", WR: "Wide receivers", TE: "Tight ends", OL: "Offensive line",
+                DL: "Defensive line", LB: "Linebackers", CB: "Cornerbacks", S: "Safeties", ST: "Special teams" };
+const OFF = [["WR","WR",7,25],["LT","OL",32,25],["LG","OL",41,25],["C","OL",50,25],["RG","OL",59,25],["RT","OL",68,25],
+             ["TE","TE",78,25],["WR","WR",93,25],["WR","WR",87,50],["QB","QB",50,60],["RB","RB",63,64]];
+const DEF = [["S","S",33,18],["S","S",67,18],["LB","LB",30,48],["LB","LB",50,48],["LB","LB",70,48],["CB","CB",7,76],
+             ["DE","DL",31,76],["DT","DL",44,76],["DT","DL",56,76],["DE","DL",69,76],["CB","CB",93,76]];
+// stat line + sort key per group: [category, [[statType, label], ...]]
+const ST = [["K · P · returns","ST",50,50]];
+const LINE = { ST: ["kicking", [["FGA","FGA"]]], QB: ["passing", [["COMPLETIONS","cmp"],["ATT","att"],["YDS","yds"],["TD","TD"],["INT","INT"]]],
+               RB: ["rushing", [["CAR","car"],["YDS","yds"],["TD","TD"]]],
+               WR: ["receiving", [["REC","rec"],["YDS","yds"],["TD","TD"]]], TE: ["receiving", [["REC","rec"],["YDS","yds"],["TD","TD"]]],
+               DL: ["defensive", [["TOT","tkl"],["TFL","TFL"],["SACKS","sacks"]]], LB: ["defensive", [["TOT","tkl"],["TFL","TFL"],["SACKS","sacks"]]],
+               CB: ["defensive", [["TOT","tkl"],["PD","PD"]]], S: ["defensive", [["TOT","tkl"],["PD","PD"]]] };
+const PARTS = { production: "Production", talent: "Talent", depth: "Depth" };
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const tier = v => v == null ? "" : v >= 8 ? "g" : v >= 6 ? "y" : "r";
+const TIER = { g: "Strength", y: "Solid", r: "Needs work" };
+const f1 = v => v == null ? "n/a" : v.toFixed(1);
+const ord = n => n + (["th","st","nd","rd"][(n % 100 - 20) % 10] || ["th","st","nd","rd"][n % 100] || "th");
+const stars = n => n ? "★".repeat(n) : "";
+const ht = i => i ? `${Math.floor(i / 12)}'${Math.round(i % 12)}"` : "";
+// "today 8:02 AM" / "yesterday 8:02 AM" / "Dec 1, 8:02 AM" in the viewer's own time zone
+function ago(iso) {
+  if (!iso) return "(not recorded yet)";
+  const d = new Date(iso), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return days === 0 ? `today ${time}` : days === 1 ? `yesterday ${time}` : `${d.toLocaleDateString([], { month: "short", day: "numeric" })}, ${time}`;
+}
+const num = v => { const x = parseFloat(v); return isNaN(x) ? 0 : x; };
+function fmt(metric, v) {
+  if (v == null) return "";
+  if (Number.isInteger(v)) return v.toLocaleString();
+  if (/rate|success|havoc|spread/i.test(metric)) return (v * 100).toFixed(1) + "%";
+  if (/rating/i.test(metric)) return v.toFixed(3);
+  return Math.abs(v) < 10 ? v.toFixed(2) : v.toFixed(1);
+}
+
+D = ALL[Math.max(...Object.keys(ALL))];
+document.getElementById("team").textContent = D.team;
+if (D.logo) { const img = new Image(48, 48); img.onerror = () => img.remove(); img.src = D.logo; img.alt = ""; document.querySelector("header").prepend(img); }
+
+function draw(id, spots) {
+  const el = document.getElementById(id);
+  el.querySelectorAll(".chip").forEach(c => c.remove());
+  for (const [label, pos, x, y] of spots) {
+    const g = D.groups[pos], b = document.createElement("button");
+    b.className = "chip " + tier(g?.grade);
+    b.dataset.pos = pos;
+    b.style.left = x + "%"; b.style.top = y + "%";
+    b.innerHTML = `<small>${label}</small><b>${f1(g?.grade)}</b>`;
+    b.setAttribute("aria-label", `${NAMES[pos]} grade ${f1(g?.grade)}`);
+    b.onclick = () => { showGroup(pos); reveal(); };
+    el.appendChild(b);
+  }
+}
+
+const SHORT = { "Holding": "hold", "False Start": "FS" };
+const penLine = p => p.pens.length ? p.pens.map(([k, n]) => `${n} ${SHORT[k] || k.toLowerCase()}`).join(" · ") +
+  ` · ${p.pens.reduce((s, x) => s + x[2], 0)} yds` : "";
+
+function statLine(p) {
+  if (p.group === "OL") return penLine(p);
+  if (p.group === "ST") {
+    const k = p.stats.kicking, u = p.stats.punting;
+    return [k && `${k.FGM}/${k.FGA} FG · long ${k.LONG} · ${k.XPM}/${k.XPA} XP`,
+            u && `${u.NO} punts · ${u.YPP} avg · ${u["In 20"] ?? 0} in 20`].filter(Boolean).join(" · ");
+  }
+  const [cat, cols] = LINE[p.group] || [];
+  const s = p.stats[cat];
+  if (!s) return "";
+  if (p.group === "QB") return `${s.COMPLETIONS}/${s.ATT} · ${s.YDS} yds · ${s.TD} TD · ${s.INT} INT`;
+  let out = cols.map(([k, l]) => `${s[k] ?? 0} ${l}`).join(" · ");
+  if ((p.group === "CB" || p.group === "S") && p.stats.interceptions) out += ` · ${p.stats.interceptions.INT} INT`;
+  return out;
+}
+
+// on a phone the panel sits below everything: bring it into view after a tap (no-op on desktop, where it's sticky)
+const PHONE = matchMedia("(max-width: 900px)");
+function reveal() {
+  document.getElementById("panel").scrollTop = 0;
+  if (!PHONE.matches || document.body.classList.contains("sheet")) return;
+  document.body.classList.add("sheet");
+  history.pushState({ sheet: 1 }, "");  // so the phone's Back button closes the sheet instead of leaving the page
+}
+function closeSheet() { if (history.state?.sheet) history.back(); else document.body.classList.remove("sheet"); }
+addEventListener("popstate", () => document.body.classList.remove("sheet"));
+document.getElementById("close").onclick = document.getElementById("scrim").onclick = closeSheet;
+addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("sheet")) closeSheet(); });
+
+// phones show one section at a time, picked from the bottom tab bar (no effect on desktop)
+let tab = "grades";
+function setTab(t) {
+  const has = t2 => [...document.querySelectorAll(`[data-tab="${t2}"]`)].some(e => !e.hidden);
+  document.querySelectorAll("#tabs button").forEach(b => b.hidden = !has(b.dataset.go));  // e.g. no Needs/News for past seasons
+  tab = has(t) ? t : "grades";
+  document.querySelectorAll("[data-tab]").forEach(e => e.classList.toggle("off", e.dataset.tab !== tab));
+  document.querySelectorAll("#tabs button").forEach(b => b.dataset.go === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+}
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { setTab(b.dataset.go); scrollTo(0, 0); });
+
+function showGroup(pos) {
+  current = pos;
+  document.querySelectorAll(".chip").forEach(c => c.classList.toggle("sel", c.dataset.pos === pos));
+  const g = D.groups[pos];
+  const [cat, cols] = LINE[pos] || [];
+  const key = p => cat ? num(p.stats[cat]?.[cols[0][0] === "COMPLETIONS" ? "ATT" : cols[0][0]]) : p.pens.length ? 1 : 0;
+  const players = D.players.filter(p => p.group === pos).sort((a, b) => key(b) - key(a) || (a.jersey ?? 99) - (b.jersey ?? 99));
+  const incoming = D.incoming.filter(r => r.group === pos);
+  let h = `<div class="big"><h3>${NAMES[pos]}</h3><span class="n" style="color:var(--${tier(g.grade)})">${f1(g.grade)}</span></div>
+    <p class="sub"><span class="pill ${tier(g.grade)}">${TIER[tier(g.grade)]}</span> &nbsp;${ord(g.rank)} of ${g.of} FBS teams</p>`;
+  if (Object.keys(ALL).length > 1) h += `<div class="trend">` + Object.keys(ALL).map(y => {
+    const v = ALL[y].groups[pos]?.grade;
+    return `<button class="pill ${tier(v)}${+y === D.season ? " cur" : ""}" data-y="${y}" aria-label="Show ${y}">${y} · ${f1(v)}</button>`;
+  }).join(`<span aria-hidden="true">→</span>`) + `</div>`;
+  for (const part of Object.keys(PARTS)) {
+    const v = g[part];
+    const w = g["w_" + part];
+    h += `<div class="bar"><span>${PARTS[part]}<small class="w">${w == null ? "not used" : +(w * 100).toFixed(1) + "% of grade"}</small></span><span class="t"><i class="${tier(v)}-f" style="width:${(v ?? 0) * 10}%"></i></span><span class="v">${f1(v)}</span></div>`;
+    const ms = g.parts.filter(m => m.part === part);
+    h += `<div class="metrics">` + (ms.length ? ms.map(m =>
+      `<div><span>${esc(m.metric)} <b>${fmt(m.metric, m.value)}</b></span><span>${f1(m.score)}</span></div>`).join("")
+      : `<div>No player-level data for this group</div>`) + `</div>`;
+  }
+  h += `<h4>Roster (${players.length})</h4>`;
+  h += players.length ? `<table><tr><th>#</th><th>Player</th><th>${pos === "OL" ? `${D.season} penalties` : `${D.season} stats`}</th><th>Recruit</th></tr>` + players.map(p => {
+    const line = statLine(p);
+    return `<tr class="click${line ? "" : " dim"}" tabindex="0" data-id="${esc(p.id)}"><td>${p.jersey ?? ""}</td>
+      <td>${esc(p.name)} <small>${esc(p.pos)}${p.yr ? ` · ${ord(p.yr)} yr` : ""}</small></td><td>${line || "—"}</td><td class="stars">${stars(p.recruit?.stars)}</td></tr>`;
+  }).join("") + `</table>` : `<p class="empty">No players listed.</p>`;
+  if (incoming.length) {
+    const k = s => incoming.filter(r => r.status === s).length;
+    const counts = ["signed", "committed", "flipped"].map(s => k(s) && `${k(s)} ${s}`).filter(Boolean);
+    const PILL = {signed: ["g", "Signed"], committed: ["n", "Committed"], flipped: ["r", "Flipped"]};
+    h += `<h4>${incoming[0].year} class · ${counts.join(" · ")}</h4>` + (D.transfers.next ?
+      `<p class="updated">Commits from CFBD ${ago(D.updated.commits)} · signing statuses edited ${ago(D.updated.statuses)}</p>` : "") + `
+      <table><tr><th>Recruit</th><th>From</th><th></th></tr>` + incoming.map(r =>
+      `<tr><td>${esc(r.name)} <small>${esc(r.position)}</small><br><span class="pill ${PILL[r.status][0]}">${PILL[r.status][1]}</span>${
+        r.note ? ` <small>${esc(r.note)}</small>` : ""}</td><td>${esc(r.school)}<br><small>${esc([r.city, r.state].filter(Boolean).join(", "))}</small></td>
+       <td class="stars">${stars(r.stars)}<br><small>#${r.ranking ?? "–"} nat'l</small></td></tr>`).join("") + `</table>`;
+  }
+  h += portalSection(pos);
+  const panel = document.getElementById("panel");
+  panel.innerHTML = h;
+  panel.scrollTop = 0;
+  panel.querySelectorAll("[data-y]").forEach(b => b.onclick = () => load(b.dataset.y));
+  panel.querySelectorAll("tr.click").forEach(tr => {
+    const go = () => showPlayer(tr.dataset.id, pos);
+    tr.onclick = go;
+    tr.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+  });
+}
+
+// portal rows: [{name, position, origin, destination, stars, rating}]; `col` picks which school to show
+function portalTable(list, col, empty, head) {
+  if (!list.length) return `<p class="empty">${empty}</p>`;
+  return `<table><tr><th>${head}</th><th>${col === "origin" ? "From" : "To"}</th><th></th></tr>` + list.map(p =>
+    `<tr><td>${esc(p.name)} <small>${esc(p.position)}</small></td><td>${esc(p[col] || "Undecided")}</td>
+     <td class="stars">${stars(p.stars)}<br><small>${p.rating ? p.rating.toFixed(2) : ""}</small></td></tr>`).join("") + `</table>`;
+}
+
+function portalSection(pos) {
+  const t = D.transfers, mine = l => l.filter(p => p.group === pos);
+  let h = "";
+  if (t.next) {  // looking ahead: the portal that's open now, for next season (same window as the needs board)
+    const n = t.next;
+    h += `<h4>Open portal · for ${n.season}</h4><p class="sub">Entries since the ${D.season} season · same window as the needs board</p>` +
+      portalTable(mine(n.out), "destination", `No ${D.team} ${NAMES[pos].toLowerCase()} in the portal yet.`, `Leaving ${D.team}`) +
+      (mine(n.in).length ? portalTable(mine(n.in), "origin", "", `Coming to ${D.team}`) : "") +
+      portalTable(n.best[pos] || [], "origin", "Nobody rated in the portal yet.", "Best available");
+  }
+  // looking back: the portal moves that built this season's roster
+  h += `<h4>Last offseason's portal · built the ${t.season} roster</h4>
+    <details><summary>${mine(t.in).length} transferred in · ${mine(t.out).length} transferred out</summary>
+    ${portalTable(mine(t.in), "origin", "Nobody transferred in.", `Transferred in`)}
+    ${portalTable(mine(t.out), "destination", "Nobody transferred out.", `Transferred out`)}</details>`;
+  return h;
+}
+
+function renderNeeds() {
+  const t = D.transfers.next, card = document.getElementById("needs-card");
+  card.hidden = !t;  // forward-looking, so only on the latest season
+  if (!t) return;
+  const order = Object.keys(D.groups).sort((a, b) => D.groups[a].grade - D.groups[b].grade);
+  const n = (l, pos) => l.filter(p => p.group === pos).length;
+  document.getElementById("needs-sub").textContent =
+    `Looking ahead to ${t.season} · weakest groups first · Leaving = ${D.team} players in the open ${t.season} portal, ` +
+    `plus players out of eligibility (5th year or later) and 4th-years (back only if they redshirted) · ` +
+    `Adding = ${t.season} recruiting commits + transfers committed to ${D.team} · click a row for details`;
+  const inPortal = new Set(t.out.map(p => p.name));
+  const yrs = (pos, test) => D.players.filter(p => p.group === pos && p.yr && test(p.yr) && !inPortal.has(p.name)).length;
+  document.getElementById("needs").innerHTML = `<table><tr><th>Group</th><th>Leaving<br><small>(portal + eligibility)</small></th>
+    <th>Adding<br><small>(for ${t.season})</small></th><th>Best available<br><small>(open portal)</small></th></tr>` +
+    order.map(pos => {
+      const g = D.groups[pos], top = (t.best[pos] || [])[0];
+      const commits = D.incoming.filter(r => r.group === pos && r.status !== "flipped"), signed = commits.filter(r => r.status === "signed").length;
+      const adding = [commits.length && `${commits.length} commit${commits.length > 1 ? "s" : ""}${signed ? ` (${signed} signed)` : ""}`,
+                      n(t.in, pos) && `${n(t.in, pos)} transfer${n(t.in, pos) > 1 ? "s" : ""}`].filter(Boolean).join(" + ") || "—";
+      return `<tr class="click" tabindex="0" data-pos="${pos}"><td>${NAMES[pos]} <span class="pill ${tier(g.grade)}">${f1(g.grade)}</span></td>
+        <td>${[n(t.out, pos) && `${n(t.out, pos)} in portal`, yrs(pos, y => y >= 5) && `${yrs(pos, y => y >= 5)} out of eligibility`,
+               yrs(pos, y => y === 4) && `${yrs(pos, y => y === 4)} 4th-year${yrs(pos, y => y === 4) > 1 ? "s" : ""}`].filter(Boolean).join("<br>") || "—"}</td><td>${adding}</td>
+        <td>${top ? `${esc(top.name)} <span class="stars">${stars(top.stars)}</span><br><small>${esc(top.origin)}</small>` : "—"}</td></tr>`;
+    }).join("") + `</table>`;
+  document.querySelectorAll("#needs tr.click").forEach(tr => {
+    tr.onclick = () => { showGroup(tr.dataset.pos); reveal(); };
+    tr.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showGroup(tr.dataset.pos); reveal(); } };
+  });
+}
+
+// one series: Auburn's Elo rank among FBS after each game (#1 at top); filled dot = win, hollow = loss
+function rankChart(pts) {
+  const W = 640, H = 190, L = 34, R = 44, T = 12, B = 30, ns = "http://www.w3.org/2000/svg";
+  const ymax = Math.ceil((Math.max(...pts.map(p => p.elo_rank)) + 5) / 10) * 10;
+  const x = i => L + i * (W - L - R) / Math.max(pts.length - 1, 1), y = r => T + (r - 1) / (ymax - 1) * (H - T - B);
+  const step = ymax > 60 ? 25 : 10, ticks = [1, ...Array.from({ length: Math.floor(ymax / step) }, (_, i) => (i + 1) * step)];
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="FBS Elo rank after each game, from ${ord(pts[0].elo_rank)} to ${ord(pts.at(-1).elo_rank)}">`;
+  s += ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="#e9ecef"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`).join("");
+  s += pts.map((p, i) => `<text x="${x(i)}" y="${H - 10}" text-anchor="middle">${p.wk}</text>`).join("");
+  s += `<line class="xh" y1="${T}" y2="${H - B}" stroke="#9aa3ad" stroke-width="1" visibility="hidden"/>`;
+  s += `<path d="${pts.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.elo_rank)}`).join("")}" fill="none" stroke="var(--navy)" stroke-width="2"/>`;
+  s += pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.elo_rank)}" r="4.5" stroke="var(--navy)" stroke-width="2" fill="${p.res[0] === "W" ? "var(--navy)" : "#fff"}"/>`).join("");
+  s += `<text x="${x(pts.length - 1) + 9}" y="${y(pts.at(-1).elo_rank) + 4}" style="fill:var(--ink);font-weight:600">${ord(pts.at(-1).elo_rank)}</text></svg>`;
+  const box = document.createElement("div");
+  box.className = "chart"; box.tabIndex = 0;
+  box.innerHTML = s + `<div class="tip"></div>`;
+  const svg = box.querySelector("svg"), xh = box.querySelector(".xh"), tip = box.querySelector(".tip");
+  let cur = -1;
+  const show = i => {
+    cur = Math.max(0, Math.min(pts.length - 1, i));
+    const p = pts[cur], scale = svg.getBoundingClientRect().width / W;
+    xh.setAttribute("x1", x(cur)); xh.setAttribute("x2", x(cur)); xh.setAttribute("visibility", "visible");
+    tip.replaceChildren();
+    const b = document.createElement("b"); b.textContent = `${ord(p.elo_rank)} in FBS`;
+    tip.append(b, `Wk ${p.wk} · ${p.opp} · ${p.res}`, document.createElement("br"), `Elo ${p.elo}`);
+    tip.style.display = "block";
+    const left = x(cur) * scale + 12;
+    tip.style.left = (left + tip.offsetWidth > box.clientWidth ? x(cur) * scale - tip.offsetWidth - 12 : left) + "px";
+  };
+  const hide = () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); };
+  svg.onpointermove = e => {
+    const sx = (e.clientX - svg.getBoundingClientRect().left) / (svg.getBoundingClientRect().width / W);
+    show(Math.round((sx - L) / ((W - L - R) / Math.max(pts.length - 1, 1))));
+  };
+  svg.onpointerleave = hide; box.onblur = hide;
+  box.onkeydown = e => {
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); show(cur < 0 ? 0 : cur + (e.key === "ArrowRight" ? 1 : -1)); }
+  };
+  return box;
+}
+
+function renderSeason() {
+  const box = document.getElementById("seasonbox"), games = D.games, last = games.filter(g => g.elo_rank).at(-1);
+  const pill = (label, v) => `<span class="pill ${v ? "g" : "n"}">${label} ${v ? "#" + v : "unranked"}</span>`;
+  box.innerHTML = `<div class="summary">${pill("AP", D.polls["AP Top 25"])}${pill("CFP", D.polls["Playoff Committee Rankings"])}
+    ${last ? `<span class="pill n">Elo ${ord(last.elo_rank)} of ${D.fbs_teams} FBS</span>` : ""}</div>
+    <p class="sub">Power ranking: Auburn's Elo rank among FBS teams after each game · filled dot = win, hollow = loss</p>
+    <div id="rankchart"></div>
+    <table><tr><th>Wk</th><th>Opponent</th><th>Result</th><th>Elo</th><th>FBS Elo rank</th></tr>` + games.map(g =>
+      `<tr><td>${g.wk}</td><td>${g.opp_ap ? `<small>#${g.opp_ap}</small> ` : ""}${esc(g.opp)}</td>
+       <td class="res-${g.res[0]}">${g.res}</td><td>${g.elo ?? "–"}</td><td>${g.elo_rank ? ord(g.elo_rank) : "–"}</td></tr>`).join("") + `</table>`;
+  const pts = games.filter(g => g.elo_rank);
+  if (pts.length > 1) document.getElementById("rankchart").replaceWith(rankChart(pts));
+}
+
+function gameLog(p, cat, open) {
+  const games = D.games.filter(g => p.log[g.id]?.[cat]);
+  if (!games.length) return "";
+  const cols = [...new Set(games.flatMap(g => Object.keys(p.log[g.id][cat])))]
+    .filter(c => games.some(g => !["--", undefined].includes(p.log[g.id][cat][c])));  // drop all-blank columns (e.g. QBR)
+  return `<details${open ? " open" : ""}><summary>Game log · ${games.length} game${games.length > 1 ? "s" : ""}</summary>
+    <table class="log"><tr><th>Wk</th><th>Opponent</th>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr>` +
+    games.map(g => `<tr><td>${g.wk}</td><td>${esc(g.opp)}<small>${g.res}</small></td>` +
+      cols.map(c => `<td>${esc(p.log[g.id][cat][c] ?? 0)}</td>`).join("") + `</tr>`).join("") + `</table></details>`;
+}
+
+function showPlayer(id, pos) {
+  const p = D.players.find(x => x.id === id), r = p.recruit;
+  let h = `<button class="back">← ${NAMES[pos]}</button>
+    <div class="big"><h3>${esc(p.name)}</h3><span class="n" style="color:var(--navy)">#${p.jersey ?? ""}</span></div>
+    <p class="sub">${esc(p.pos)} · ${ht(p.ht)}${p.wt ? ", " + p.wt + " lb" : ""}${p.home ? " · " + esc(p.home) : ""}</p><div class="kv">`;
+  if (r) h += `<div><small>Recruit</small><b class="stars">${stars(r.stars)}</b></div><div><small>Rating</small><b>${r.rating?.toFixed(4) ?? "–"}</b></div>
+    <div><small>Nat'l rank</small><b>${r.ranking ?? "–"}</b></div><div><small>Class</small><b>${r.year}</b></div>`;
+  if (p.epa) h += `<div><small>EPA / play</small><b>${p.epa.avg.toFixed(2)}</b></div><div><small>Total EPA</small><b>${p.epa.total.toFixed(1)}</b></div>`;
+  h += `</div>`;
+  if (r?.school) h += `<p class="sub">High school: ${esc(r.school)}</p>`;
+  if (p.pens.length) h += `<h4>Penalties (accepted)</h4><div class="kv">` + p.pens.map(([k, n, y]) =>
+    `<div><small>${esc(k)}</small><b>${n}</b> <span class="sub">${y} yds</span></div>`).join("") + `</div>` + gameLog(p, "penalties", pos === "OL");
+  const main = (LINE[pos] || [])[0];
+  const cats = Object.entries(p.stats).sort(([a], [b]) => (b === main) - (a === main));
+  h += cats.length ? cats.map(([cat, s]) => `<h4>${esc(cat.replace(/([A-Z])/g, " $1").toLowerCase())}</h4><div class="kv">` +
+    Object.entries(s).map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("") + `</div>` +
+    gameLog(p, cat, cat === main)).join("")
+    : `<p class="empty">No ${D.season} stats recorded.${pos === "OL" ? " Free data doesn't track individual linemen." : ""}</p>`;
+  const panel = document.getElementById("panel");
+  panel.innerHTML = h;
+  panel.scrollTop = 0;
+  reveal();
+  panel.querySelector(".back").onclick = () => { showGroup(pos); reveal(); };
+}
+
+// [offense group, defense group it lines up against, label]; "DB" = average of CB and S
+const PAIRS = [["OL", "DL", "Line of scrimmage"], ["RB", "LB", "Run game vs linebackers"], ["WR", "CB", "Receivers vs corners"],
+               ["TE", "S", "Tight ends vs safeties"], ["QB", "DB", "Quarterback vs secondary"]];
+let opp;  // chosen opponent, kept across season switches when that team exists
+
+function renderMatchup() {
+  const L = D.league, us = L[D.team], sel = document.getElementById("opp");
+  const played = [...new Set(D.games.map(g => g.team))].filter(t => L[t]);
+  const nxt = D.next_game && L[D.next_game.team] ? D.next_game.team : null;
+  if (!L[opp]) opp = nxt || played.at(-1);
+  const sched = [...new Set([nxt, ...played].filter(Boolean))];
+  sel.innerHTML = `<optgroup label="${D.season} schedule">${sched.map(t => `<option>${esc(t)}</option>`).join("")}</optgroup>
+    <optgroup label="All FBS">${Object.keys(L).filter(t => t !== D.team).sort().map(t => `<option>${esc(t)}</option>`).join("")}</optgroup>`;
+  sel.value = opp;
+  sel.onchange = () => { opp = sel.value; renderMatchup(); };
+  document.getElementById("match-note").textContent = nxt
+    ? `· next game: ${D.next_game.wk === "Bowl" ? "bowl" : "week " + D.next_game.wk}, ${D.next_game.home ? "vs" : "at"} ${nxt}`
+    : D.transfers.next ? "· no upcoming game scheduled yet" : "";
+  const them = L[opp];
+  const g = (t, pos) => pos === "DB" ? (t.CB != null && t.S != null ? (t.CB + t.S) / 2 : null) : t[pos];
+  let ahead = 0, behind = 0;
+  const row = (label, a, b) => {
+    const d = a != null && b != null ? a - b : null;
+    const k = d == null ? "n" : d >= 1 ? "g" : d <= -1 ? "r" : "n";
+    ahead += k === "g"; behind += k === "r";
+    // short school codes (AUB +1.5) keep the pill on one line on a phone; full names are in the column headers
+    const ab = t => esc(D.abbr[t] || t);
+    const edge = d == null ? "n/a" : k === "g" ? `${ab(D.team)} +${d.toFixed(1)}` : k === "r" ? `${ab(opp)} +${(-d).toFixed(1)}` : "Even";
+    return `<tr><td>${label}</td><td><span class="pill ${tier(a)}">${f1(a)}</span></td><td><span class="pill ${tier(b)}">${f1(b)}</span></td>
+      <td><span class="pill ${k}">${edge}</span></td></tr>`;
+  };
+  const head = t => `<tr><th>${t}</th><th>${D.team}</th><th>${esc(opp)}</th><th>Edge</th></tr>`;
+  const body = head(`When ${D.team} has the ball`) + PAIRS.map(([o, d, l]) => row(l, g(us, o), g(them, d))).join("") +
+    head(`When ${esc(opp)} has the ball`) + PAIRS.map(([o, d, l]) => row(l, g(us, d), g(them, o))).join("") +
+    head("Special teams") + row("Kicking, punting, returns", g(us, "ST"), g(them, "ST"));
+  document.getElementById("match").innerHTML =
+    `<p class="sub">${D.season} grades, unit against unit · edge = 1.0+ grade points apart · ${D.team} ahead in ${ahead}, behind in ${behind} of 11</p>
+     <table>${body}</table>`;
+}
+
+function renderNews() {
+  const news = D.news || [], alerts = D.alerts || [], box = document.getElementById("alerts");
+  box.hidden = !alerts.length;
+  box.innerHTML = `<b>Recruit news to check</b> · these commits are still marked Committed in recruit_status.csv<ul>` +
+    alerts.map(a => `<li><b>${esc(a.name)}</b>: ${esc(a.kind)} · <a href="${/^https?:\/\//.test(a.link) ? esc(a.link) : "#"}" target="_blank" rel="noopener">${esc(a.title)}</a> <small>(${esc(a.source)})</small></li>`).join("") + `</ul>`;
+  document.getElementById("news-card").hidden = !news.length;  // latest season only
+  const when = p => new Date(p.replace(" UTC", "Z").replace(" ", "T"))
+    .toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  document.getElementById("news").innerHTML = news.map(n => `<li>
+    <a href="${/^https?:\/\//.test(n.link) ? esc(n.link) : "#"}" target="_blank" rel="noopener">${esc(n.title)}</a>
+    ${n.recruits.map(r => `<span class="pill n">${esc(r)}</span>`).join(" ")}
+    <br><small>${esc(n.source)} · ${esc(when(n.published))}</small></li>`).join("");
+}
+
+// how stale each part may get before it's flagged (hours): news every 3h, portal daily, the rest weekly
+const LATE = { news: 7, needs: 30, grades: 8 * 24, season: 8 * 24 };
+function renderUpdated() {
+  const live = !!D.transfers.next;  // past seasons never refresh, so they're never "late"
+  document.querySelectorAll("[data-upd]").forEach(el => {
+    const at = D.updated[el.dataset.upd], late = live && at && (Date.now() - new Date(at)) / 36e5 > LATE[el.dataset.upd];
+    el.hidden = !at;  // e.g. older seasons loaded before update times were tracked
+    el.classList.toggle("late", !!late);
+    el.textContent = `Updated ${ago(at)}` + (late ? " · overdue: is the PC asleep or off?" : "");
+  });
+  document.getElementById("foot").innerHTML = `Version ${esc(SITE.version)} · page built ${esc(ago(SITE.built))} ·
+    <details><summary>What's new</summary><ul>${SITE.changes.map(([v, d, w]) =>
+      `<li><b>${esc(v)}</b> <small>${esc(d)}</small> · ${esc(w)}</li>`).join("")}</ul></details>`;
+}
+
+function load(y) {
+  D = ALL[y];
+  document.getElementById("season").value = y;
+  document.getElementById("record").textContent = D.record;
+  try { history.replaceState(null, "", "#" + y); } catch {}  // so a bookmark/refresh keeps the season
+  draw("off", OFF);
+  draw("def", DEF);
+  draw("st", ST);
+  renderNeeds();
+  renderSeason();
+  renderNews();
+  renderMatchup();
+  renderUpdated();
+  setTab(tab);
+  showGroup(current || Object.entries(D.groups).sort((a, b) => a[1].grade - b[1].grade)[0][0]);  // open on the weakest group
+}
+
+const sel = document.getElementById("season");
+for (const y of Object.keys(ALL).sort().reverse()) sel.add(new Option(y, y));
+sel.onchange = () => load(sel.value);
+load(ALL[location.hash.slice(1)] ? location.hash.slice(1) : sel.options[0].value);  // default: latest season
+</script>
+</body>
+</html>

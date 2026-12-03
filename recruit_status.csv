@@ -1,0 +1,30 @@
+# Recruit status overrides. CFBD only tracks commitments and lags signing day, so this file wins.
+# status: signed | committed | flipped     position: only needed for players CFBD doesn't list as Auburn's
+# Anyone CFBD lists as an Auburn commit and not named here shows as "committed". Re-run: python site.py
+# Checked 2026-12-02 ~2pm CT: signed = auburntigers.com/national-signing-day-2027 (official);
+# Jatori Williams flip = flywareagle.com signing day tracker. Not yet signed then: James Pace III, Knyair Crumb, Gary Chatman Jr.
+name,status,position,note
+Noah Ash,signed,,
+Jaylon Moore,signed,,
+Kareem Palmer,signed,,
+Nazir Pitchford,signed,S,listed at safety by Auburn
+Edge von Brandt,signed,LB,not in CFBD yet
+Layton von Brandt,signed,,
+Rance Brown,signed,,
+Brylan Oduor,signed,,
+Preston Williams,signed,,
+Chance Gilbert,signed,,
+Braxton Salster,signed,TE,flipped from Virginia Tech
+Marquis Evans,signed,,"listed as ""MJ Evans"" by Auburn"
+Aidyn Wiggins,signed,,
+Daveon Belhomme,signed,CB,picked Auburn over Notre Dame
+Donivan Moore,signed,,
+Deshawn Hall,signed,,
+TJ Hall,signed,LB,not in CFBD yet
+Reed Ramsier,signed,,
+Jason Crenshaw Jr.,signed,LB,flipped from Texas
+George Lamons Jr.,signed,,
+Myson Johnson-Cook,signed,,
+Rion Jackson,signed,,
+Khamoni Williams,signed,,
+Jatori Williams,flipped,,to Florida State

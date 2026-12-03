@@ -1,0 +1,7 @@
+# keys, data and build output never go in the repo
+*_key.txt
+auburn.db
+auburn.html
+_site/
+__pycache__/
+*_log.txt
