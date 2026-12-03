@@ -104,6 +104,7 @@ table.log td small { display: block; color: var(--muted); }
 .card .sub { margin-bottom: 8px; }
 .card.alert { margin: 0 0 16px; background: var(--y-bg); border-color: #d9a21b; font-size: 14px; }
 .card.alert ul { margin: 6px 0 0; padding-left: 18px; } .card.alert a { color: inherit; }
+.class-head { margin: 22px 0 0; font-size: 16px; }
 .updated { font-size: 12px; color: var(--muted); margin: 2px 0 10px; }
 .updated.late { color: var(--y); font-weight: 600; }
 footer { max-width: 1400px; margin: 0 auto; padding: 4px 24px 24px; font-size: 12px; color: var(--muted); }
@@ -151,6 +152,7 @@ footer summary { cursor: pointer; display: inline; } footer ul { margin: 6px 0 0
       <p class="updated" data-upd="needs"></p>
       <p class="sub" id="needs-sub"></p>
       <div id="needs"></div>
+      <div id="class-all"></div>
     </div>
     <div class="card" data-tab="match">
       <h2>Matchup</h2>
@@ -283,6 +285,21 @@ function setTab(t) {
 }
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { setTab(b.dataset.go); scrollTo(0, 0); });
 
+// recruiting class table(s), one per class year: status pill, school, stars, national rank
+const PILL = { signed: ["g", "Signed"], committed: ["n", "Committed"], flipped: ["r", "Flipped"] };
+function classTable(list) {
+  return [...new Set(list.map(r => r.year))].sort().map((year, i) => {
+    const rs = list.filter(r => r.year === year), k = s => rs.filter(r => r.status === s).length;
+    const counts = ["signed", "committed", "flipped"].map(s => k(s) && `${k(s)} ${s}`).filter(Boolean);
+    return `<h4>${year} class · ${counts.join(" · ")}</h4>` + (i === 0 && D.transfers.next ?
+      `<p class="updated">Commits from CFBD ${ago(D.updated.commits)} · signing statuses edited ${ago(D.updated.statuses)}</p>` : "") +
+      `<table><tr><th>Recruit</th><th>From</th><th></th></tr>` + rs.map(r =>
+      `<tr><td>${esc(r.name)} <small>${esc(r.position)}</small><br><span class="pill ${PILL[r.status][0]}">${PILL[r.status][1]}</span>${
+        r.note ? ` <small>${esc(r.note)}</small>` : ""}</td><td>${esc(r.school)}<br><small>${esc([r.city, r.state].filter(Boolean).join(", "))}</small></td>
+       <td class="stars">${stars(r.stars)}<br><small>#${r.ranking ?? "–"} nat'l</small></td></tr>`).join("") + `</table>`;
+  }).join("");
+}
+
 function showGroup(pos) {
   current = pos;
   document.querySelectorAll(".chip").forEach(c => c.classList.toggle("sel", c.dataset.pos === pos));
@@ -312,17 +329,7 @@ function showGroup(pos) {
     return `<tr class="click${line ? "" : " dim"}" tabindex="0" data-id="${esc(p.id)}"><td>${p.jersey ?? ""}</td>
       <td>${esc(p.name)} <small>${esc(p.pos)}${p.yr ? ` · ${ord(p.yr)} yr` : ""}</small></td><td>${line || "—"}</td><td class="stars">${stars(p.recruit?.stars)}</td></tr>`;
   }).join("") + `</table>` : `<p class="empty">No players listed.</p>`;
-  if (incoming.length) {
-    const k = s => incoming.filter(r => r.status === s).length;
-    const counts = ["signed", "committed", "flipped"].map(s => k(s) && `${k(s)} ${s}`).filter(Boolean);
-    const PILL = {signed: ["g", "Signed"], committed: ["n", "Committed"], flipped: ["r", "Flipped"]};
-    h += `<h4>${incoming[0].year} class · ${counts.join(" · ")}</h4>` + (D.transfers.next ?
-      `<p class="updated">Commits from CFBD ${ago(D.updated.commits)} · signing statuses edited ${ago(D.updated.statuses)}</p>` : "") + `
-      <table><tr><th>Recruit</th><th>From</th><th></th></tr>` + incoming.map(r =>
-      `<tr><td>${esc(r.name)} <small>${esc(r.position)}</small><br><span class="pill ${PILL[r.status][0]}">${PILL[r.status][1]}</span>${
-        r.note ? ` <small>${esc(r.note)}</small>` : ""}</td><td>${esc(r.school)}<br><small>${esc([r.city, r.state].filter(Boolean).join(", "))}</small></td>
-       <td class="stars">${stars(r.stars)}<br><small>#${r.ranking ?? "–"} nat'l</small></td></tr>`).join("") + `</table>`;
-  }
+  h += classTable(incoming);
   h += portalSection(pos);
   const panel = document.getElementById("panel");
   panel.innerHTML = h;
@@ -362,6 +369,7 @@ function portalSection(pos) {
 }
 
 function renderNeeds() {
+  document.getElementById("class-all").innerHTML = D.incoming.length ? `<h3 class="class-head">All recruits</h3>` + classTable(D.incoming) : "";
   const t = D.transfers.next, card = document.getElementById("needs-card");
   card.hidden = !t;  // forward-looking, so only on the latest season
   if (!t) return;

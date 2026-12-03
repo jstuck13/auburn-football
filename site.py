@@ -12,6 +12,7 @@ HERE = Path(__file__).parent
 TEAM = "Auburn"
 # Bump on every change to how the site works or looks (not on data refreshes), newest first; shown in the footer.
 CHANGES = [
+    ("1.8", "2026-12-03", "Needs tab lists every recruit in the class; classes split by year"),
     ("1.7", "2026-12-03", "Updates run on GitHub's servers, so the laptop can be off; edit recruit statuses from the GitHub app"),
     ("1.6", "2026-12-03", "\"Updated\" time on every section; version number and this list"),
     ("1.5", "2026-12-02", "Phone version: GitHub Pages, app icon, tab bar, slide-up details; daily portal + commits refresh"),
