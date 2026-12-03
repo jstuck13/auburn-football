@@ -13,6 +13,7 @@ from fetch import GROUP, recruit_status
 TEAM = "Auburn"
 # Bump on every change to how the site works or looks (not on data refreshes), newest first; shown in the footer.
 CHANGES = [
+    ("1.14", "2026-12-03", "A 'tap to refresh' bar appears when a newer version or newer data is out"),
     ("1.13", "2026-12-03", "News tab says how many new headlines the last check found"),
     ("1.12", "2026-12-03", "Grades weighted 80% production / 20% talent, depth shown but not counted (the mix that best predicts next season's results); open-portal players ranked by how much they'd lift Auburn"),
     ("1.11", "2026-12-03", "Talent counts only players actually on the roster (transfers out no longer count, transfers in do); tight ends graded on their own talent"),
@@ -232,8 +233,9 @@ def main(argv):
     seasons = [int(a) for a in argv] or [r[0] for r in db.execute("SELECT DISTINCT season FROM position_grades ORDER BY 1")]
     latest = max(seasons)
     data = json.dumps({y: build(db, y, latest) for y in seasons}).replace("</", "<\\/")
-    site = json.dumps({"version": CHANGES[0][0], "changes": CHANGES,
-                       "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}).replace("</", "<\\/")
+    stamp = {"version": CHANGES[0][0], "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    (HERE / "version.json").write_text(json.dumps(stamp))  # the page polls this to offer a refresh when a newer build is out
+    site = json.dumps(stamp | {"changes": CHANGES}).replace("</", "<\\/")
     html = (HERE / "template.html").read_text(encoding="utf-8").replace("/*DATA*/null", data).replace("/*SITE*/null", site)
     (HERE / "auburn.html").write_text(html, encoding="utf-8")
     print(f"Wrote auburn.html ({TEAM} {', '.join(map(str, seasons))})")

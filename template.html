@@ -62,6 +62,9 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 .big h3 { margin: 0; font-size: 22px; }
 .big .n { font-size: 34px; font-weight: 700; margin-left: auto; }
 #tabs, #close, #scrim { display: none; }
+#refresh { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 40; max-width: calc(100% - 24px);
+           background: var(--orange); color: #0c2340; border: 2px solid #fff; border-radius: 999px; padding: 8px 18px;
+           font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 3px 12px rgba(0,0,0,.3); cursor: pointer; }
 @media (max-width: 900px) {
   body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
   header { padding: 12px 14px; } header h1 { font-size: 18px; }
@@ -201,6 +204,7 @@ footer summary { cursor: pointer; display: inline; } footer ul { margin: 6px 0 0
 <div id="scrim"></div>
 <button id="close" type="button" aria-label="Close details">✕ Close</button>
 <footer id="foot"></footer>
+<button id="refresh" type="button" hidden></button>
 <nav id="tabs" aria-label="Sections">
   <button data-go="home">Home</button><button data-go="grades">Grades</button><button data-go="needs">Needs</button><button data-go="match">Matchup</button><button data-go="season">Season</button><button data-go="news">News</button>
 </nav>
@@ -689,6 +693,26 @@ function load(y) {
 const sel = document.getElementById("season");
 for (const y of Object.keys(ALL).sort().reverse()) sel.add(new Option(y, y));
 sel.onchange = () => load(sel.value);
+
+// GitHub Pages lets phones keep the page ~10 minutes, and a home-screen app has no reload button: when the server
+// has a newer build than this one, offer a refresh. Checked on open and whenever the app comes back to the front.
+let checked = 0, newest;
+async function checkNew() {
+  if (Date.now() - checked < 60e3 || location.protocol === "file:") return;
+  checked = Date.now();
+  try {
+    const v = await (await fetch("version.json", { cache: "no-store" })).json();
+    if (!(v.built > SITE.built)) return;
+    newest = v.built;
+    const b = document.getElementById("refresh");
+    b.textContent = v.version !== SITE.version ? `Version ${v.version} is out · tap to refresh` : "Newer data is out · tap to refresh";
+    b.hidden = false;
+  } catch {}  // offline, or no version.json (local preview): say nothing
+}
+// a new query string skips the cached copy; the hash keeps the season
+document.getElementById("refresh").onclick = () => location.replace(`${location.pathname}?v=${encodeURIComponent(newest)}${location.hash}`);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkNew(); });
+checkNew();
 load(ALL[location.hash.slice(1)] ? location.hash.slice(1) : sel.options[0].value);  // default: latest season
 </script>
 </body>

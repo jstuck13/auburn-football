@@ -94,6 +94,7 @@ jobs:
         run: |
           mkdir _site
           cp auburn.html _site/index.html
+          cp version.json _site/
           cp icon-*.png manifest.webmanifest _site/
           touch _site/.nojekyll
           cd _site
