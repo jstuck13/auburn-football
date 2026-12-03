@@ -660,7 +660,8 @@ function renderUpdated() {
     const at = D.updated[el.dataset.upd], late = live && at && (Date.now() - new Date(at)) / 36e5 > LATE[el.dataset.upd];
     el.hidden = !at;  // e.g. older seasons loaded before update times were tracked
     el.classList.toggle("late", !!late);
-    el.textContent = `Updated ${ago(at)}` + (late ? " · overdue: is the PC asleep or off?" : "");
+    const fresh = el.dataset.upd === "news" && D.updated.news_new != null ? ` · ${D.updated.news_new || "nothing"} new` : "";
+    el.textContent = `Updated ${ago(at)}${fresh}` + (late ? " · overdue: an update may have failed (GitHub Actions)" : "");
   });
   document.getElementById("foot").innerHTML = `Version ${esc(SITE.version)} · page built ${esc(ago(SITE.built))} ·
     <details><summary>What's new</summary><ul>${SITE.changes.map(([v, d, w]) =>

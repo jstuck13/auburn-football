@@ -8,7 +8,7 @@ One run = one SerpApi search. The GitHub Actions workflow runs it every 3 hours 
 """
 import datetime, json, os, sqlite3, sys, urllib.parse, urllib.request
 from pathlib import Path
-from fetch import stamp
+from fetch import now_utc, stamp
 
 HERE = Path(__file__).parent
 # 8 runs/day at 0,3,...,21h -> each query runs twice a day
@@ -30,7 +30,7 @@ def main(argv):
     if "--test" in argv:
         return test()
     key = (os.environ.get("SERPAPI_KEY") or (HERE / "serpapi_key.txt").read_text()).strip()
-    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    now = now_utc()  # new articles' `seen` = this run's "updated" time, so the page can count what this run added
     query = QUERIES[datetime.datetime.now().hour // 3 % len(QUERIES)]
     # tbs=qdr:d -> past 24 hours only, so each run is about fresh news
     url = "https://serpapi.com/search.json?" + urllib.parse.urlencode(
@@ -43,7 +43,7 @@ def main(argv):
     before = db.total_changes
     db.executemany("INSERT OR IGNORE INTO news VALUES (:link, :title, :snippet, :source, :published, :query, :seen)", found)
     new = db.total_changes - before
-    stamp(db, "news")
+    stamp(db, "news", now)
     db.commit()
     print(f"news: '{query}' -> {len(found)} results, {new} new")
 

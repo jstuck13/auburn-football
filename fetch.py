@@ -79,11 +79,14 @@ def recruit_status():
     return [{k: (v or "").strip() for k, v in r.items()} for r in csv.DictReader(lines)]
 
 
-def stamp(db, key):
+def now_utc():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def stamp(db, key, at=None):
     """Record that `key` (a table, or table:season) was just refreshed; the page shows these as "Updated ..."."""
     db.execute("CREATE TABLE IF NOT EXISTS updated (key TEXT PRIMARY KEY, at TEXT)")
-    db.execute("INSERT OR REPLACE INTO updated VALUES (?, ?)",
-               (key, datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")))
+    db.execute("INSERT OR REPLACE INTO updated VALUES (?, ?)", (key, at or now_utc()))
 
 
 def player_stats(games):

@@ -13,6 +13,7 @@ from fetch import GROUP, recruit_status
 TEAM = "Auburn"
 # Bump on every change to how the site works or looks (not on data refreshes), newest first; shown in the footer.
 CHANGES = [
+    ("1.13", "2026-12-03", "News tab says how many new headlines the last check found"),
     ("1.12", "2026-12-03", "Grades weighted 80% production / 20% talent, depth shown but not counted (the mix that best predicts next season's results); open-portal players ranked by how much they'd lift Auburn"),
     ("1.11", "2026-12-03", "Talent counts only players actually on the roster (transfers out no longer count, transfers in do); tight ends graded on their own talent"),
     ("1.10", "2026-12-03", "Next-season projection: each position's talent and grade with next year's room, and where each recruit ranks in it"),
@@ -194,9 +195,10 @@ def build(db, y, latest):
 
     # latest season only: recent headlines (news.py), tagged with any incoming recruit they name
     # alerts: a headline naming a still-only-committed recruit with flip/sign words -> recruit_status.csv may be stale
-    news, alerts = [], []
+    news, alerts, news_new = [], [], None
     if y == latest and db.execute("SELECT 1 FROM sqlite_master WHERE name = 'news'").fetchone():
         news = rows("SELECT title, snippet, source, link, published FROM news ORDER BY published DESC LIMIT 30")
+        news_new = db.execute("SELECT COUNT(*) FROM news WHERE seen = (SELECT at FROM updated WHERE key = 'news')").fetchone()[0]
         for n in news:
             text = f"{n['title']} {n['snippet']}"
             named = [c for c in incoming if c["name"].lower() in text.lower()]
@@ -210,7 +212,7 @@ def build(db, y, latest):
         "SELECT 1 FROM sqlite_master WHERE name = 'updated'").fetchone() else {}
     status_file = HERE / "recruit_status.csv"
     updated = {"grades": upd.get(f"position_grades:{y}"), "needs": upd.get(f"portal:{y + 1}"), "season": upd.get(f"games:{y}"),
-               "news": upd.get("news"), "commits": upd.get("recruits"),
+               "news": upd.get("news"), "news_new": news_new, "commits": upd.get("recruits"),
                "statuses": edited(status_file)}
 
     return {"updated": updated, "news": news, "alerts": alerts, "league": league, "abbr": abbr, "next_game": next_game, "team": TEAM, "season": y, "record": f"{wins}-{len(games) - wins}", "logo": logo[1] if len(logo) > 1 else logo[0],
