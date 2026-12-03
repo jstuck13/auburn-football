@@ -9,10 +9,11 @@ import csv, datetime, json, re, sqlite3, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).parent
-from fetch import recruit_status
+from fetch import GROUP, recruit_status
 TEAM = "Auburn"
 # Bump on every change to how the site works or looks (not on data refreshes), newest first; shown in the footer.
 CHANGES = [
+    ("1.12", "2026-12-03", "Grades weighted 80% production / 20% talent, depth shown but not counted (the mix that best predicts next season's results); open-portal players ranked by how much they'd lift Auburn"),
     ("1.11", "2026-12-03", "Talent counts only players actually on the roster (transfers out no longer count, transfers in do); tight ends graded on their own talent"),
     ("1.10", "2026-12-03", "Next-season projection: each position's talent and grade with next year's room, and where each recruit ranks in it"),
     ("1.9", "2026-12-03", "Home tab on phones, roster balance by class year with thin-pipeline flags, dark mode, phone alerts"),
@@ -27,9 +28,6 @@ CHANGES = [
     ("1.0", "2026-12-02", "Position grades on offense / defense formations, group and player cards"),
 ]
 # roster / recruiting position -> grade group
-GROUP = {"QB": "QB", "PRO": "QB", "DUAL": "QB", "RB": "RB", "FB": "RB", "APB": "RB", "WR": "WR", "TE": "TE",
-         "OL": "OL", "OT": "OL", "G": "OL", "C": "OL", "IOL": "OL", "DL": "DL", "DE": "DL", "DT": "DL",
-         "NT": "DL", "EDGE": "DL", "LB": "LB", "CB": "CB", "S": "S", "DB": "S", "K": "ST", "PK": "ST", "P": "ST", "LS": "ST"}
 
 
 FLIP = re.compile(r"\b(flip|flips|flipped|flipping|decommit\w*|de-commit\w*|backs off|reopens?)\b", re.I)
@@ -142,9 +140,11 @@ def build(db, y, latest):
                 FROM portal WHERE season = ? AND {where} ORDER BY rating DESC NULLS LAST""", season, *([TEAM] if "?" in where else []))]
     transfers = {"season": y, "in": portal(y, "destination = ?"), "out": portal(y, "origin = ?")}
     if not past:
-        best = {}  # group -> top uncommitted portal players (anyone's), best rated first
-        for p in portal(y + 1, "destination IS NULL AND eligibility != 'Withdrawn' AND rating IS NOT NULL"):
-            if p["group"] and p["origin"] != TEAM and len(best.setdefault(p["group"], [])) < 8:
+        best = {}  # group -> uncommitted portal players, biggest lift to TEAM's projected grade first (grades.open_portal)
+        have = db.execute("SELECT 1 FROM sqlite_master WHERE name = 'portal_impact'").fetchone()
+        for p in rows("""SELECT name, position, origin, stars, rating, talent_gain, grade_gain, pos AS "group" FROM portal_impact
+                         WHERE season = ? ORDER BY talent_gain DESC, rating DESC""", y) if have else []:
+            if len(best.setdefault(p["group"], [])) < 8:
                 best[p["group"]].append(p)
         transfers["next"] = {"season": y + 1, "in": portal(y + 1, "destination = ?"), "out": portal(y + 1, "origin = ?"), "best": best}
 

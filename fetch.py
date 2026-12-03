@@ -64,6 +64,12 @@ def save(db, table, rows, season=None):
     print(f"  {table:<16} {len(rows):>7} rows")
 
 
+# any CFBD position code (roster, recruit, portal) -> the page's position group
+GROUP = {"QB": "QB", "PRO": "QB", "DUAL": "QB", "RB": "RB", "FB": "RB", "APB": "RB", "WR": "WR", "TE": "TE",
+         "OL": "OL", "OT": "OL", "G": "OL", "C": "OL", "IOL": "OL", "DL": "DL", "DE": "DL", "DT": "DL",
+         "NT": "DL", "EDGE": "DL", "LB": "LB", "CB": "CB", "S": "S", "DB": "S", "K": "ST", "PK": "ST", "P": "ST", "LS": "ST"}
+
+
 def recruit_status():
     """recruit_status.csv rows (name, status, position, note); '#' lines are comments."""
     path = HERE / "recruit_status.csv"

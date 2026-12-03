@@ -3,34 +3,28 @@
     python grades.py          # latest season in the db
     python grades.py 2025
     python grades.py --test   # offline self-check
+    python grades.py --validate   # how well the grades track FBS scoring margin (this season and next)
 
 Each part is an FBS percentile / 10 (8.2 = better than 82% of FBS):
   production  on-field metrics for that position group (averaged)
   talent      average recruiting rating of the group's players on this season's roster (see talent_now)
   depth       how spread the group's playing time is (1 - top player's share)
   proj_*      next season: talent redone for next year's room (see talent_next), production/depth kept
-grade = weighted blend of whichever parts exist (OL has no depth data). Depth's weight grows with the
-number of starters at the position (DEPTH_PER_STARTER each); production and talent split the rest 5:3.
+grade = WEIGHTS blend of whichever parts exist (special teams: production only). Depth is shown, not counted.
 Writes tables position_grades and grade_parts (both rebuilt each run).
 """
 import sqlite3, sys
 from bisect import bisect_left, bisect_right
 from pathlib import Path
-from fetch import recruit_status, save
+from fetch import GROUP, recruit_status, save
 import penalties
 
 DB = Path(__file__).with_name("auburn.db")
 TEAM = "Auburn"
-DEPTH_PER_STARTER = 0.05
-# starters on the field: 11 personnel vs a 4-3, the formations drawn on the page
-STARTERS = {"QB": 1, "RB": 1, "WR": 3, "TE": 1, "OL": 5, "DL": 4, "LB": 3, "CB": 2, "S": 2,
-            "ST": 0}  # special teams: one kicker / punter, so no depth part
-
-
-def weights(pos):
-    """QB -> depth 5%, DL -> 20%; production and talent keep their 5:3 split of the rest."""
-    d = DEPTH_PER_STARTER * STARTERS[pos]
-    return {"production": (1 - d) * 5 / 8, "talent": (1 - d) * 3 / 8, "depth": d}
+# Set from the data (2026-12-03, every FBS team 2024-2026, team score = average of its position grades): the talent
+# share that best predicts NEXT season's FBS scoring margin is 0.15-0.20 (r .519 vs .483 for the old 5:3 split + depth),
+# and depth alone runs slightly backwards (r -.12 with margin), so it's out. Re-check with --validate after changes.
+WEIGHTS = {"production": 0.8, "talent": 0.2, "depth": 0.0}
 PASS = "('Pass Reception','Pass Incompletion','Passing Touchdown','Interception'," \
        "'Pass Interception Return','Interception Return Touchdown','Sack')"
 
@@ -162,7 +156,7 @@ def talent_next(db, y, fixes=()):
     """Next season's room, built the same way for every team: season y's roster minus players out of eligibility
     (5th year or later now) and everyone in the y+1 transfer portal, plus the y+1 recruiting class and transfers
     committed in (rated by their high-school rating, like everyone else). fixes: TEAM's recruit_status.csv rows,
-    since CFBD lags signings and flips. -> {(team, talent group): average rating}"""
+    since CFBD lags signings and flips. -> ({(team, name): (talent group, rating)}, {(team, name): rating on y's roster})"""
     # ponytail: 4th-years are kept (most redshirted); a JUCO recruit's first class is his JUCO exit, so he stays a year long
     roster = on_roster(db, y)
     room = {(t, key(n)): (TGROUP[p], r) for t, n, p, r, first in roster if p in TGROUP and y - first + 1 < 5}
@@ -183,7 +177,21 @@ def talent_next(db, y, fixes=()):
         room.pop((origin, key(n)), None)
         if dest and pos in TGROUP and (origin, key(n)) in was:
             room[(dest, key(n))] = (TGROUP[pos], was[(origin, key(n))])
-    return average(room)
+    return room, was
+
+
+def open_portal(db, y, was):
+    """Uncommitted y+1 portal players from other teams -> {position group: [player]}, each rated like everyone in
+    talent (high-school rating from his roster spot); portal rating if he had none (e.g. unrated walk-on turned starter)."""
+    out = {}
+    for n, origin, pos, stars, r in db.execute("SELECT firstName || ' ' || lastName, origin, position, stars, rating FROM portal "
+                                               "WHERE season = ? AND destination IS NULL AND eligibility != 'Withdrawn' "
+                                               "AND origin != ?", (y + 1, TEAM)):
+        hs = was.get((origin, key(n))) or r
+        if hs and pos in TGROUP and GROUP.get(pos):
+            out.setdefault(GROUP[pos], []).append({"name": n, "origin": origin, "position": pos, "stars": stars,
+                                                   "rating": r, "talent_rating": hs})
+    return out
 
 
 def pct(vals, sign=1):
@@ -228,7 +236,8 @@ def grade_season(db, y, fixes=()):
     q = lambda sql: {t: v for t, v in db.execute(sql, {"y": y}) if t in fbs and v is not None}
     grades, parts = [], []
     now = talent_now(db, y)
-    nxt = talent_next(db, y, fixes) if db.execute("SELECT 1 FROM recruits_all WHERE year = ?", (y + 1,)).fetchone() else {}
+    room, was = talent_next(db, y, fixes) if db.execute("SELECT 1 FROM recruits_all WHERE year = ?", (y + 1,)).fetchone() else ({}, {})
+    nxt, cands, impact = average(room), open_portal(db, y, was), []
     for pos, (side, rgroup, metrics, depth_sql) in POSITIONS.items():
         prod = {}  # team -> [metric scores]
         for label, sql, sign in metrics:
@@ -251,19 +260,44 @@ def grade_season(db, y, fixes=()):
         for t in sorted(fbs):
             p = {"production": sum(prod[t]) / len(prod[t]) if t in prod else None,
                  "talent": talent.get(t), "depth": dep.get(t)}
-            grade, used = blend(p, weights(pos))
-            proj_grade = blend(p | {"talent": proj[t]}, weights(pos))[0] if t in proj else None if rgroup else grade
+            grade, used = blend(p, WEIGHTS)
+            proj_grade = blend(p | {"talent": proj[t]}, WEIGHTS)[0] if t in proj else None if rgroup else grade
+            if t == TEAM and t in proj:  # each open-portal player added alone to TEAM's projected room
+                mine = [r for (rt, _), (rg, r) in room.items() if rt == TEAM and rg == rgroup]
+                for c in cands.get(pos, []):
+                    new = pct(proj_vals | {TEAM: (sum(mine) + c["talent_rating"]) / (len(mine) + 1)})[TEAM]
+                    impact.append(c | {"pos": pos, "talent_gain": new - proj[t],
+                                       "grade_gain": blend(p | {"talent": new}, WEIGHTS)[0] - proj_grade})
             grades.append({"team": t, "side": side, "pos": pos, **p, "grade": grade,
                            **{f"w_{k}": used.get(k) for k in p},
                            "proj_talent_value": proj_vals.get(t), "proj_talent": proj.get(t), "proj_grade": proj_grade})
     save(db, "position_grades", grades, y)
     save(db, "grade_parts", parts, y)
+    save(db, "portal_impact", impact, y)
     return [g for g in grades if g["team"] == TEAM]
+
+
+def validate(db):
+    """Correlation of each team's average position grade with its point margin per game vs FBS teams."""
+    from statistics import correlation, mean
+    res = {}
+    for y, h, a, hp, ap in db.execute("""SELECT season, homeTeam, awayTeam, homePoints, awayPoints FROM games WHERE completed
+            AND homeClassification = 'fbs' AND awayClassification = 'fbs' AND homePoints IS NOT NULL"""):
+        res.setdefault((y, h), []).append(hp - ap)
+        res.setdefault((y, a), []).append(ap - hp)
+    team = {(y, t): g for y, t, g in db.execute("SELECT season, team, AVG(grade) FROM position_grades GROUP BY 1, 2")}
+    for lag, label in ((0, "same season"), (1, "next season")):
+        ks = [k for k in team if (k[0] + lag, k[1]) in res]
+        if len(ks) > 2:
+            r = correlation([team[k] for k in ks], [mean(res[(k[0] + lag, k[1])]) for k in ks])
+            print(f"  team grade vs {label} scoring margin: r = {r:.3f} ({len(ks)} team-seasons)")
 
 
 def main(argv):
     if "--test" in argv:
         return test()
+    if "--validate" in argv:
+        return validate(sqlite3.connect(DB))
     db = sqlite3.connect(DB)
     latest = db.execute("SELECT MAX(season) FROM team_advanced").fetchone()[0]
     for y in [int(a) for a in argv] or [latest]:
@@ -281,10 +315,7 @@ def test():
     assert pct({"a": 1, "b": 1, "c": 3}) == {"a": 2.5, "b": 2.5, "c": 10}
     d = depth([("x", 90), ("x", 10), ("y", 50), ("y", 50), ("z", 0)])
     assert d.keys() == {"x", "y"} and round(d["x"], 9) == 0.1 and d["y"] == 0.5
-    assert weights("QB")["depth"] == 0.05 and weights("DL")["depth"] == 0.2
-    for pos in STARTERS:
-        w = weights(pos)
-        assert abs(sum(w.values()) - 1) < 1e-9 and abs(w["production"] / w["talent"] - 5 / 3) < 1e-9
+    assert abs(sum(WEIGHTS.values()) - 1) < 1e-9
     w = {"production": 0.5, "talent": 0.3, "depth": 0.2}
     g, used = blend({"production": 8, "talent": 6, "depth": 4}, w)
     assert abs(g - (0.5 * 8 + 0.3 * 6 + 0.2 * 4)) < 1e-9 and used == w
@@ -312,9 +343,17 @@ def test():
         ("Buck", "", "Ohio State", "Auburn", "QB", "Withdrawn")])
     now = talent_now(db, 2026)
     assert abs(now[("Auburn", "DB")] - (0.99 + 0.90 + 0.95) / 3) < 1e-9 and now[("Ohio State", "DB")] == 0.88, now
-    nt = talent_next(db, 2026, [{"name": "Flip", "status": "flipped", "position": ""}])
+    room, was = talent_next(db, 2026, [{"name": "Flip", "status": "flipped", "position": ""}])
+    nt = average(room)
     assert abs(nt[("Auburn", "DB")] - (0.90 + 0.80 + 0.88) / 3) < 1e-9, nt
     assert nt[("Ohio State", "QB")] == 0.93 and ("Ohio State", "DB") not in nt and ("Auburn", "QB") not in nt
+    db.execute("INSERT INTO portal VALUES (2027, 'Free', '', 'Ohio State', NULL, 'QB', 'Immediate')")
+    db.execute("INSERT INTO portal VALUES (2027, 'Mine', '', 'Auburn', NULL, 'S', 'Immediate')")
+    db.execute("ALTER TABLE portal ADD COLUMN stars"); db.execute("ALTER TABLE portal ADD COLUMN rating")
+    db.execute("UPDATE portal SET rating = 0.9")
+    was[("Ohio State", "free")] = 0.97
+    op = open_portal(db, 2026, was)
+    assert list(op) == ["QB"] and op["QB"][0]["talent_rating"] == 0.97  # not Auburn's own, not committed ones
     print("self-check ok")
 
 

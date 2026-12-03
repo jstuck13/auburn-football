@@ -167,7 +167,7 @@ footer summary { cursor: pointer; display: inline; } footer ul { margin: 6px 0 0
       <span><span class="pill g">8+</span> strength</span>
       <span><span class="pill y">6–8</span> solid</span>
       <span><span class="pill r">&lt;6</span> needs work</span>
-      <span>Grade = production + talent + depth · depth counts 5% per starter at the position</span>
+      <span>Grade = 80% production + 20% talent, the mix that best predicts next season's FBS results · depth shown, not counted</span>
     </div>
     <p class="updated" data-upd="grades"></p>
     </div>
@@ -400,7 +400,7 @@ function showGroup(pos) {
   for (const part of Object.keys(PARTS)) {
     const v = g[part];
     const w = g["w_" + part];
-    h += `<div class="bar"><span>${PARTS[part]}<small class="w">${w == null ? "not used" : +(w * 100).toFixed(1) + "% of grade"}</small></span><span class="t"><i class="${tier(v)}-f" style="width:${(v ?? 0) * 10}%"></i></span><span class="v">${f1(v)}</span></div>`;
+    h += `<div class="bar"><span>${PARTS[part]}<small class="w">${!w ? "not counted" : +(w * 100).toFixed(1) + "% of grade"}</small></span><span class="t"><i class="${tier(v)}-f" style="width:${(v ?? 0) * 10}%"></i></span><span class="v">${f1(v)}</span></div>`;
     const ms = g.parts.filter(m => m.part === part);
     h += `<div class="metrics">` + (ms.length ? ms.map(m =>
       `<div><span>${esc(m.metric)} <b>${fmt(m.metric, m.value)}</b></span><span>${f1(m.score)}</span></div>`).join("")
@@ -432,8 +432,10 @@ function portalTable(list, col, empty, head) {
   if (!list.length) return `<p class="empty">${empty}</p>`;
   return `<table><tr><th>${head}</th><th>${col === "origin" ? "From" : "To"}</th><th></th></tr>` + list.map(p =>
     `<tr><td>${esc(p.name)} <small>${esc(p.position)}</small></td><td>${esc(p[col] || "Undecided")}</td>
-     <td class="stars">${stars(p.stars)}<br><small>${p.rating ? p.rating.toFixed(2) : ""}</small></td></tr>`).join("") + `</table>`;
+     <td class="stars">${stars(p.stars)}<br><small>${p.rating ? p.rating.toFixed(2) : ""}</small>${p.talent_gain != null ? `<br>${lift(p)}` : ""}</td></tr>`).join("") + `</table>`;
 }
+// how much an open-portal player would lift TEAM's projected talent (and grade) at his position, added alone
+const lift = p => `<small title="Projected ${D.transfers.next.season} talent ${p.talent_gain >= 0 ? "+" : "−"}${Math.abs(p.talent_gain).toFixed(2)}, grade ${p.grade_gain >= 0 ? "+" : "−"}${Math.abs(p.grade_gain).toFixed(2)}">talent ${p.talent_gain >= 0.05 ? "▲ +" : p.talent_gain <= -0.05 ? "▼ −" : "± "}${Math.abs(p.talent_gain).toFixed(1)}</small>`;
 
 function portalSection(pos) {
   const t = D.transfers, mine = l => l.filter(p => p.group === pos);
@@ -443,7 +445,9 @@ function portalSection(pos) {
     h += `<h4>Open portal · for ${n.season}</h4><p class="sub">Entries since the ${D.season} season · same window as the needs board</p>` +
       portalTable(mine(n.out), "destination", `No ${D.team} ${NAMES[pos].toLowerCase()} in the portal yet.`, `Leaving ${D.team}`) +
       (mine(n.in).length ? portalTable(mine(n.in), "origin", "", `Coming to ${D.team}`) : "") +
-      portalTable(n.best[pos] || [], "origin", "Nobody rated in the portal yet.", "Best available");
+      portalTable(n.best[pos] || [], "origin", "Nobody rated in the portal yet.", "Biggest lift available") +
+      `<p class="updated">Each player added alone to the projected ${n.season} room: change to talent (recruiting rating vs FBS);
+        the grade moves a fifth of that, since talent is 20% of it.</p>`;
   }
   // looking back: the portal moves that built this season's roster
   h += `<h4>Last offseason's portal · built the ${t.season} roster</h4>
@@ -467,7 +471,7 @@ function renderNeeds() {
   const inPortal = new Set(t.out.map(p => p.name));
   const yrs = (pos, test) => D.players.filter(p => p.group === pos && p.yr && test(p.yr) && !inPortal.has(p.name)).length;
   document.getElementById("needs").innerHTML = `<table><tr><th>Group</th><th>Leaving<br><small>(portal + eligibility)</small></th>
-    <th>Adding<br><small>(for ${t.season})</small></th><th>Best available<br><small>(open portal)</small></th></tr>` +
+    <th>Adding<br><small>(for ${t.season})</small></th><th>Biggest lift<br><small>(open portal)</small></th></tr>` +
     order.map(pos => {
       const g = D.groups[pos], top = (t.best[pos] || [])[0];
       const commits = D.incoming.filter(r => r.group === pos && r.status !== "flipped"), signed = commits.filter(r => r.status === "signed").length;
@@ -477,7 +481,7 @@ function renderNeeds() {
         g.proj && g.talent != null ? `<br><small>${t.season}: ${f1(g.proj.grade)}</small> ${deltaPill(g.grade, g.proj.grade)}` : ""}${mix(pos).thin ? `<br><span class="pill y">thin pipeline</span>` : ""}</td>
         <td>${[n(t.out, pos) && `${n(t.out, pos)} in portal`, yrs(pos, y => y >= 5) && `${yrs(pos, y => y >= 5)} out of eligibility`,
                yrs(pos, y => y === 4) && `${yrs(pos, y => y === 4)} 4th-year${yrs(pos, y => y === 4) > 1 ? "s" : ""}`].filter(Boolean).join("<br>") || "—"}</td><td>${adding}</td>
-        <td>${top ? `${esc(top.name)} <span class="stars">${stars(top.stars)}</span><br><small>${esc(top.origin)}</small>` : "—"}</td></tr>`;
+        <td>${top ? `${esc(top.name)} <span class="stars">${stars(top.stars)}</span><br><small>${esc(top.origin)}</small><br>${lift(top)}` : "—"}</td></tr>`;
     }).join("") + `</table>`;
   document.querySelectorAll("#needs tr.click").forEach(tr => {
     tr.onclick = () => { showGroup(tr.dataset.pos); reveal(); };
