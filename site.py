@@ -9,9 +9,11 @@ import csv, datetime, json, re, sqlite3, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).parent
+from fetch import recruit_status
 TEAM = "Auburn"
 # Bump on every change to how the site works or looks (not on data refreshes), newest first; shown in the footer.
 CHANGES = [
+    ("1.10", "2026-12-03", "Next-season projection: each position's talent and grade with next year's room, and where each recruit ranks in it"),
     ("1.9", "2026-12-03", "Home tab on phones, roster balance by class year with thin-pipeline flags, dark mode, phone alerts"),
     ("1.8", "2026-12-03", "Needs tab lists every recruit in the class; classes split by year"),
     ("1.7", "2026-12-03", "Updates run on GitHub's servers, so the laptop can be off; edit recruit statuses from the GitHub app"),
@@ -51,25 +53,19 @@ def edited(path):
         path.stat().st_mtime, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") or None
 
 
-def recruit_status():
-    """recruit_status.csv rows (name, status, position, note); '#' lines are comments."""
-    path = HERE / "recruit_status.csv"
-    if not path.exists():
-        return []
-    lines = [l for l in path.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
-    return [{k: (v or "").strip() for k, v in r.items()} for r in csv.DictReader(lines)]
-
-
 def build(db, y, latest):
     db.row_factory = sqlite3.Row
     rows = lambda sql, *a: [dict(r) for r in db.execute(sql, a)]
 
     groups = {}
     for g in rows("""SELECT * FROM (SELECT *, RANK() OVER (PARTITION BY pos ORDER BY grade DESC) AS rank,
+                     RANK() OVER (PARTITION BY pos ORDER BY proj_grade IS NULL, proj_grade DESC) AS proj_rank,
                      COUNT(*) OVER (PARTITION BY pos) AS of FROM position_grades WHERE season = ? AND grade IS NOT NULL)
                      WHERE team = ?""", y, TEAM):
-        groups[g["pos"]] = {k: g[k] for k in ("side", "grade", "production", "talent", "depth", "rank", "of",
-                                                  "w_production", "w_talent", "w_depth")} | {"parts": []}
+        groups[g["pos"]] = {k: g.get(k) for k in ("side", "grade", "production", "talent", "depth", "rank", "of",
+                                                      "w_production", "w_talent", "w_depth")} | {"parts": []}
+        if y == latest and g.get("proj_grade") is not None:  # next season's projection (grades.next_talent)
+            groups[g["pos"]]["proj"] = {"grade": g["proj_grade"], "talent": g["proj_talent"], "rank": g["proj_rank"]}
     for p in rows("SELECT pos, part, metric, value, score FROM grade_parts WHERE season = ? AND team = ? ORDER BY rowid", y, TEAM):
         groups[p.pop("pos")]["parts"].append(p)
 

@@ -9,7 +9,7 @@
 Every run replaces the season's rows, so re-running is safe.
 Roughly 30 API calls per season (free tier = 1000/month).
 """
-import datetime, json, os, sqlite3, sys, urllib.parse, urllib.request
+import csv, datetime, json, os, sqlite3, sys, urllib.parse, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -62,6 +62,15 @@ def save(db, table, rows, season=None):
     stamp(db, table if season is None else f"{table}:{season}")
     db.commit()
     print(f"  {table:<16} {len(rows):>7} rows")
+
+
+def recruit_status():
+    """recruit_status.csv rows (name, status, position, note); '#' lines are comments."""
+    path = HERE / "recruit_status.csv"
+    if not path.exists():
+        return []
+    lines = [l for l in path.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
+    return [{k: (v or "").strip() for k, v in r.items()} for r in csv.DictReader(lines)]
 
 
 def stamp(db, key):

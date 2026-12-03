@@ -8,6 +8,7 @@ Each part is an FBS percentile / 10 (8.2 = better than 82% of FBS):
   production  on-field metrics for that position group (averaged)
   talent      recruiting rating of the group's last 5 classes
   depth       how spread the group's playing time is (1 - top player's share)
+  proj_*      next season: talent re-done with next year's roster (see next_talent), production/depth kept
 grade = weighted blend of whichever parts exist (OL has no depth data). Depth's weight grows with the
 number of starters at the position (DEPTH_PER_STARTER each); production and talent split the rest 5:3.
 Writes tables position_grades and grade_parts (both rebuilt each run).
@@ -15,7 +16,7 @@ Writes tables position_grades and grade_parts (both rebuilt each run).
 import sqlite3, sys
 from bisect import bisect_left, bisect_right
 from pathlib import Path
-from fetch import save
+from fetch import recruit_status, save
 import penalties
 
 DB = Path(__file__).with_name("auburn.db")
@@ -127,6 +128,48 @@ POSITIONS = {
 }
 
 
+# recruit position -> CFBD recruiting group, the grouping /recruiting/groups uses (rebuilding 2026 from
+# recruits_all this way matches CFBD's numbers exactly). ATH / K / P / LS fall in Special Teams, graded on production.
+RGROUP = {"QB": "Quarterback", "RB": "Running Back", "WR": "Receiver", "TE": "Receiver", "OT": "Offensive Line",
+          "IOL": "Offensive Line", "DL": "Defensive Line", "EDGE": "Defensive Line", "LB": "Linebacker",
+          "CB": "Defensive Back", "S": "Defensive Back"}
+
+
+def next_talent(db, y, fixes=()):
+    """Next season's talent value for every team: CFBD's 5-class window moved up a year (the oldest class rolls
+    off, the newest arrives), minus everyone in the y+1 transfer portal, plus transfers committed in (rated by their
+    high-school rating, the window's scale; portal rating if they have none). fixes: TEAM's recruit_status.csv rows,
+    since CFBD lags signings and flips. -> {(team, recruiting group): average rating}"""
+    # ponytail: only this offseason's transfers count; older ones stay in the window, as in CFBD's own number
+    key = lambda n: n.lower().strip()
+    room, hs = {}, {}  # (team, name) -> (group, rating); name -> [(team, rating)] to rate incoming transfers
+    for t, n, r in db.execute("SELECT committedTo, name, rating FROM recruits_all "
+                              "WHERE year BETWEEN ? AND ? AND rating IS NOT NULL", (y - 5, y + 1)):
+        hs.setdefault(key(n), []).append((t, r))
+    for t, n, p, r in db.execute("SELECT committedTo, name, position, rating FROM recruits_all WHERE year BETWEEN ? AND ? "
+                                 "AND committedTo IS NOT NULL AND rating IS NOT NULL", (y - 3, y + 1)):
+        if p in RGROUP:
+            room[(t, key(n))] = (RGROUP[p], r)
+    for f in fixes:
+        hit = db.execute("SELECT position, rating FROM recruits_all WHERE lower(name) = ? AND year = ? AND rating IS NOT NULL",
+                         (key(f["name"]), y + 1)).fetchone()
+        pos = f["position"] or (hit and hit[0])
+        room.pop((TEAM, key(f["name"])), None)
+        if f["status"] != "flipped" and hit and pos in RGROUP:
+            room[(TEAM, key(f["name"]))] = (RGROUP[pos], hit[1])
+    for n, origin, dest, pos, r in db.execute("SELECT COALESCE(firstName, '') || ' ' || COALESCE(lastName, ''), origin, destination, position, rating "
+                                              "FROM portal WHERE season = ? AND eligibility != 'Withdrawn'", (y + 1,)):
+        room.pop((origin, key(n)), None)
+        prior = [h for h in hs.get(key(n), []) if h[0] == origin] or hs.get(key(n), [])
+        rating = prior[0][1] if len(prior) == 1 else r  # two high-school records with this name: don't guess
+        if dest and pos in RGROUP and rating:
+            room[(dest, key(n))] = (RGROUP[pos], rating)
+    out = {}
+    for (t, _), (g, r) in room.items():
+        out.setdefault((t, g), []).append(r)
+    return {k: sum(v) / len(v) for k, v in out.items()}
+
+
 def pct(vals, sign=1):
     """{team: value} -> {team: 0-10 percentile}; best = 10, worst = 0, ties share the average."""
     xs = sorted(sign * v for v in vals.values())
@@ -158,7 +201,7 @@ def blend(parts, w):
     return sum(used[k] * parts[k] for k in have), used
 
 
-def grade_season(db, y):
+def grade_season(db, y, fixes=()):
     save(db, "penalties", penalties.build(db, y), y)
     # older feeds often don't name the player (2024: 42% vs ~74% when complete), which makes teams whose
     # games used the nameless format look clean; skip the penalty metric in those seasons
@@ -168,6 +211,7 @@ def grade_season(db, y):
     fbs = {r[0] for r in db.execute("SELECT school FROM teams WHERE season = ?", (y,))}
     q = lambda sql: {t: v for t, v in db.execute(sql, {"y": y}) if t in fbs and v is not None}
     grades, parts = [], []
+    nxt = next_talent(db, y, fixes) if db.execute("SELECT 1 FROM recruits_all WHERE year = ?", (y + 1,)).fetchone() else {}
     for pos, (side, rgroup, metrics, depth_sql) in POSITIONS.items():
         prod = {}  # team -> [metric scores]
         for label, sql, sign in metrics:
@@ -185,12 +229,16 @@ def grade_season(db, y):
             parts.append({"team": t, "pos": pos, "part": "talent", "metric": f"{rgroup} recruit rating", "value": talent_vals[t], "score": s})
         for t, s in dep.items():
             parts.append({"team": t, "pos": pos, "part": "depth", "metric": "Playing-time spread", "value": depth_vals[t], "score": s})
+        proj_vals = {t: nxt[(t, rgroup)] for t in fbs if (t, rgroup) in nxt}
+        proj = pct(proj_vals)
         for t in sorted(fbs):
             p = {"production": sum(prod[t]) / len(prod[t]) if t in prod else None,
                  "talent": talent.get(t), "depth": dep.get(t)}
             grade, used = blend(p, weights(pos))
+            proj_grade = blend(p | {"talent": proj[t]}, weights(pos))[0] if t in proj else None if rgroup else grade
             grades.append({"team": t, "side": side, "pos": pos, **p, "grade": grade,
-                           **{f"w_{k}": used.get(k) for k in p}})
+                           **{f"w_{k}": used.get(k) for k in p},
+                           "proj_talent_value": proj_vals.get(t), "proj_talent": proj.get(t), "proj_grade": proj_grade})
     save(db, "position_grades", grades, y)
     save(db, "grade_parts", parts, y)
     return [g for g in grades if g["team"] == TEAM]
@@ -200,12 +248,14 @@ def main(argv):
     if "--test" in argv:
         return test()
     db = sqlite3.connect(DB)
-    seasons = [int(a) for a in argv] or [db.execute("SELECT MAX(season) FROM team_advanced").fetchone()[0]]
-    for y in seasons:
-        print(f"\n{TEAM} {y}   grade   prod  talent  depth")
+    latest = db.execute("SELECT MAX(season) FROM team_advanced").fetchone()[0]
+    for y in [int(a) for a in argv] or [latest]:
+        print(f"\n{TEAM} {y}   grade   prod  talent  depth   next yr: talent  grade")
         f = lambda v: f"{v:6.1f}" if v is not None else "   n/a"
-        for g in grade_season(db, y):
-            print(f"  {g['side']:<8}{g['pos']:<3} {f(g['grade'])}  {f(g['production'])} {f(g['talent'])} {f(g['depth'])}")
+        # recruit_status.csv is about the class still signing, so it only applies to the latest season
+        for g in grade_season(db, y, recruit_status() if y == latest else ()):
+            print(f"  {g['side']:<8}{g['pos']:<3} {f(g['grade'])}  {f(g['production'])} {f(g['talent'])} {f(g['depth'])}"
+                  f"          {f(g['proj_talent'])} {f(g['proj_grade'])}")
 
 
 def test():
@@ -224,6 +274,24 @@ def test():
     g, used = blend({"production": 8, "talent": 6, "depth": None}, w)       # OL: depth's share re-spread
     assert abs(g - (4 + 1.8) / 0.8) < 1e-9 and "depth" not in used and abs(sum(used.values()) - 1) < 1e-9
     assert blend({"production": None, "talent": None, "depth": None}, w) == (None, {})
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE recruits_all (committedTo, name, position, rating, year)")
+    db.execute("CREATE TABLE portal (season, firstName, lastName, origin, destination, position, rating, eligibility)")
+    db.executemany("INSERT INTO recruits_all VALUES (?,?,?,?,?)", [
+        ("Auburn", "Old Guy", "CB", 0.99, 2022),   # oldest class: rolls off
+        ("Auburn", "Stays", "S", 0.90, 2024),
+        ("Auburn", "Leaves", "CB", 0.95, 2025),    # enters the portal
+        ("Auburn", "Flip", "CB", 0.97, 2027),      # flipped per recruit_status.csv
+        ("Auburn", "Frosh", "CB", 0.80, 2027),
+        ("Ohio State", "Comes", "CB", 0.88, 2023),  # transfers in, rated by his high-school rating
+        ("Ohio State", "Buckeye", "QB", 0.93, 2025)])
+    db.executemany("INSERT INTO portal VALUES (2027,?,?,?,?,?,?,?)", [
+        ("Leaves", "", "Auburn", None, "CB", 0.85, "Immediate"),
+        ("Comes", "", "Ohio State", "Auburn", "CB", 0.70, "Immediate"),
+        ("Gone", "", "Auburn", "Auburn", "S", 0.85, "Withdrawn")])
+    nt = next_talent(db, 2026, [{"name": "Flip", "status": "flipped", "position": ""}])
+    assert abs(nt[("Auburn", "Defensive Back")] - (0.90 + 0.80 + 0.88) / 3) < 1e-9, nt
+    assert nt[("Ohio State", "Quarterback")] == 0.93 and ("Ohio State", "Defensive Back") not in nt
     print("self-check ok")
 
 

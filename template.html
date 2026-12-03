@@ -118,6 +118,11 @@ table.log td small { display: block; color: var(--muted); }
 .home li { padding: 6px 0; border-top: 1px solid var(--line); } .home li:first-child { border-top: 0; }
 .home button.row { all: unset; display: flex; justify-content: space-between; width: 100%; cursor: pointer; }
 .home a { color: inherit; font-weight: 600; text-decoration: none; }
+.proj { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; margin: 2px 0 4px; }
+.proj b { font-variant-numeric: tabular-nums; }
+.room { margin: 4px 0 8px; padding-left: 26px; font-size: 13px; columns: 2; column-gap: 20px; }
+.room li { break-inside: avoid; }
+.room small { color: var(--muted); font-variant-numeric: tabular-nums; }
 .yrbar { display: flex; gap: 2px; height: 14px; margin: 4px 0 6px; }
 .yrbar i { display: block; border-radius: 3px; min-width: 4px; }
 .yrkey { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
@@ -306,6 +311,12 @@ document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { setTa
 
 // recruiting class table(s), one per class year: status pill, school, stars, national rank
 const PILL = { signed: ["g", "Signed"], committed: ["n", "Committed"], flipped: ["r", "Flipped"] };
+// "#2 of 9 CBs": where a recruit lands in next year's room at his position, by recruiting rating
+function roomRank(r) {
+  if (!D.transfers.next || r.status === "flipped" || r.year !== D.transfers.next.season || !r.rating || !r.group) return "";
+  const room = nextRoom(r.group), i = room.findIndex(x => x.name === r.name);
+  return i < 0 ? "" : `<br><small title="Rank in next year's ${esc(NAMES[r.group])} room by recruiting rating">#${i + 1} of ${room.length} ${esc(r.group)}s</small>`;
+}
 function classTable(list) {
   return [...new Set(list.map(r => r.year))].sort().map((year, i) => {
     const rs = list.filter(r => r.year === year), k = s => rs.filter(r => r.status === s).length;
@@ -315,8 +326,38 @@ function classTable(list) {
       `<table><tr><th>Recruit</th><th>From</th><th></th></tr>` + rs.map(r =>
       `<tr><td>${esc(r.name)} <small>${esc(r.position)}</small><br><span class="pill ${PILL[r.status][0]}">${PILL[r.status][1]}</span>${
         r.note ? ` <small>${esc(r.note)}</small>` : ""}</td><td>${esc(r.school)}<br><small>${esc([r.city, r.state].filter(Boolean).join(", "))}</small></td>
-       <td class="stars">${stars(r.stars)}<br><small>#${r.ranking ?? "–"} nat'l</small></td></tr>`).join("") + `</table>`;
+       <td class="stars">${stars(r.stars)}<br><small>#${r.ranking ?? "–"} nat'l</small>${roomRank(r)}</td></tr>`).join("") + `</table>`;
   }).join("");
+}
+
+// next season's room at `pos`, best recruiting rating first: returning players (not in the portal, under 5 years in)
+// + next year's commits + transfers committed in (transfers by their portal rating)
+function nextRoom(pos) {
+  const t = D.transfers.next;
+  if (!t) return [];
+  const gone = new Set(t.out.map(p => p.name));
+  return [...D.players.filter(p => p.group === pos && !gone.has(p.name) && p.yr < 5 && p.recruit?.rating).map(p => ({ name: p.name, rating: p.recruit.rating })),
+          ...D.incoming.filter(r => r.group === pos && r.status !== "flipped" && r.year === t.season && r.rating).map(r => ({ name: r.name, rating: r.rating, new: "recruit" })),
+          ...t.in.filter(p => p.group === pos && p.rating).map(p => ({ name: p.name, rating: p.rating, new: "transfer" }))].sort((a, b) => b.rating - a.rating);
+}
+// change between two grades as shown (rounded to 0.1 first, so 5.6 -> 5.5 always reads -0.1); arrow + sign, not color alone
+const deltaPill = (from, to) => {
+  const d = Math.round(to * 10) - Math.round(from * 10);
+  return `<span class="pill ${d > 0 ? "g" : d < 0 ? "r" : "n"}">${d > 0 ? "▲ +" : d < 0 ? "▼ −" : "± "}${(Math.abs(d) / 10).toFixed(1)}</span>`;
+};
+function projHtml(pos) {
+  const g = D.groups[pos], p = g.proj, t = D.transfers.next;
+  if (!p || !t || g.talent == null) return "";
+  const room = nextRoom(pos);
+  return `<h4>${t.season} projection</h4>
+    <div class="proj"><span>Talent ${f1(g.talent)} → <b>${f1(p.talent)}</b></span>
+      <span>Grade ${f1(g.grade)} → <b style="color:var(--${tier(p.grade)})">${f1(p.grade)}</b> ${deltaPill(g.grade, p.grade)}</span>
+      <span>${ord(p.rank)} of ${g.of} FBS</span></div>
+    <p class="updated">Talent redone for next year's room, the same way for every FBS team: the oldest recruiting class rolls off,
+      the ${t.season} class arrives, players in the portal leave and committed transfers join. This year's production and depth are
+      kept, since newcomers rarely change those right away.</p>` + (room.length ? `
+    <h4>${t.season} room by recruiting rating</h4>
+    <ol class="room">${room.map(r => `<li>${esc(r.name)} <small>${r.rating.toFixed(3)}</small>${r.new ? ` <span class="pill n" title="new ${r.new}">new</span>` : ""}</li>`).join("")}</ol>` : "");
 }
 
 // players at `pos` by year in school (from their first recruiting class) + incoming commits; walk-ons have no year
@@ -365,6 +406,7 @@ function showGroup(pos) {
       `<div><span>${esc(m.metric)} <b>${fmt(m.metric, m.value)}</b></span><span>${f1(m.score)}</span></div>`).join("")
       : `<div>No player-level data for this group</div>`) + `</div>`;
   }
+  h += projHtml(pos);
   h += mixHtml(pos);
   h += `<h4>Roster (${players.length})</h4>`;
   h += players.length ? `<table><tr><th>#</th><th>Player</th><th>${pos === "OL" ? `${D.season} penalties` : `${D.season} stats`}</th><th>Recruit</th></tr>` + players.map(p => {
@@ -431,7 +473,8 @@ function renderNeeds() {
       const commits = D.incoming.filter(r => r.group === pos && r.status !== "flipped"), signed = commits.filter(r => r.status === "signed").length;
       const adding = [commits.length && `${commits.length} commit${commits.length > 1 ? "s" : ""}${signed ? ` (${signed} signed)` : ""}`,
                       n(t.in, pos) && `${n(t.in, pos)} transfer${n(t.in, pos) > 1 ? "s" : ""}`].filter(Boolean).join(" + ") || "—";
-      return `<tr class="click" tabindex="0" data-pos="${pos}"><td>${NAMES[pos]} <span class="pill ${tier(g.grade)}">${f1(g.grade)}</span>${mix(pos).thin ? `<br><span class="pill y">thin pipeline</span>` : ""}</td>
+      return `<tr class="click" tabindex="0" data-pos="${pos}"><td>${NAMES[pos]} <span class="pill ${tier(g.grade)}">${f1(g.grade)}</span>${
+        g.proj && g.talent != null ? `<br><small>${t.season}: ${f1(g.proj.grade)}</small> ${deltaPill(g.grade, g.proj.grade)}` : ""}${mix(pos).thin ? `<br><span class="pill y">thin pipeline</span>` : ""}</td>
         <td>${[n(t.out, pos) && `${n(t.out, pos)} in portal`, yrs(pos, y => y >= 5) && `${yrs(pos, y => y >= 5)} out of eligibility`,
                yrs(pos, y => y === 4) && `${yrs(pos, y => y === 4)} 4th-year${yrs(pos, y => y === 4) > 1 ? "s" : ""}`].filter(Boolean).join("<br>") || "—"}</td><td>${adding}</td>
         <td>${top ? `${esc(top.name)} <span class="stars">${stars(top.stars)}</span><br><small>${esc(top.origin)}</small>` : "—"}</td></tr>`;
