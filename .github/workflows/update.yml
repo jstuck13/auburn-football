@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "build | news | daily | weekly | bootstrap"
+        description: "build | news | daily | weekly | bootstrap | regrade (every season, no API calls)"
         default: build
 
 permissions:
@@ -74,6 +74,7 @@ jobs:
             daily)     python fetch.py --daily; python grades.py ;;
             weekly)    python fetch.py; python grades.py ;;
             bootstrap) python fetch.py --bootstrap; python grades.py 2024 2025 2026; python news.py ;;
+            regrade)   python grades.py $(python -c "import sqlite3; print(*[r[0] for r in sqlite3.connect('auburn.db').execute('SELECT DISTINCT season FROM team_advanced')])") ;;
             build)     ;;
             *)         echo "::error::Unknown mode '$m'"; exit 1 ;;
           esac

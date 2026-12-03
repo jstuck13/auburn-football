@@ -109,8 +109,6 @@ def fetch_season(db, y):
     save(db, "player_usage", get("/player/usage", year=y), y)
     save(db, "player_ppa", get("/ppa/players/season", year=y), y)
     save(db, "player_season_stats", get("/stats/player/season", year=y), y)
-    # position-group recruiting talent for every team, over the classes on this season's roster
-    save(db, "recruit_groups", get("/recruiting/groups", startYear=y - 4, endYear=y), y)
     # this season's freshman class, every school: a player's earliest class = his year in school (CFBD's roster
     # `year` is broken), including transfers Auburn didn't recruit. 2019-2026 were backfilled once by hand
     save(db, "recruits_all", get("/recruiting/players", year=y), y)

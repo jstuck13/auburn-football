@@ -353,9 +353,9 @@ function projHtml(pos) {
     <div class="proj"><span>Talent ${f1(g.talent)} → <b>${f1(p.talent)}</b></span>
       <span>Grade ${f1(g.grade)} → <b style="color:var(--${tier(p.grade)})">${f1(p.grade)}</b> ${deltaPill(g.grade, p.grade)}</span>
       <span>${ord(p.rank)} of ${g.of} FBS</span></div>
-    <p class="updated">Talent redone for next year's room, the same way for every FBS team: the oldest recruiting class rolls off,
-      the ${t.season} class arrives, players in the portal leave and committed transfers join. This year's production and depth are
-      kept, since newcomers rarely change those right away.</p>` + (room.length ? `
+    <p class="updated">Talent redone for next year's room, the same way for every FBS team: 5th-years and players in the portal
+      leave, the ${t.season} class and committed transfers join. This year's production and depth are kept, since newcomers rarely
+      change those right away.</p>` + (room.length ? `
     <h4>${t.season} room by recruiting rating</h4>
     <ol class="room">${room.map(r => `<li>${esc(r.name)} <small>${r.rating.toFixed(3)}</small>${r.new ? ` <span class="pill n" title="new ${r.new}">new</span>` : ""}</li>`).join("")}</ol>` : "");
 }

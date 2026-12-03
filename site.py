@@ -13,6 +13,7 @@ from fetch import recruit_status
 TEAM = "Auburn"
 # Bump on every change to how the site works or looks (not on data refreshes), newest first; shown in the footer.
 CHANGES = [
+    ("1.11", "2026-12-03", "Talent counts only players actually on the roster (transfers out no longer count, transfers in do); tight ends graded on their own talent"),
     ("1.10", "2026-12-03", "Next-season projection: each position's talent and grade with next year's room, and where each recruit ranks in it"),
     ("1.9", "2026-12-03", "Home tab on phones, roster balance by class year with thin-pipeline flags, dark mode, phone alerts"),
     ("1.8", "2026-12-03", "Needs tab lists every recruit in the class; classes split by year"),
