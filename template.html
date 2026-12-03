@@ -13,7 +13,16 @@
 <title>Auburn football · position grades</title>
 <style>
 :root { --navy: #0c2340; --orange: #f26522; --ink: #1b2430; --muted: #5d6773; --line: #e3e6ea; --bg: #f5f6f8;
-        --g: #17703c; --g-bg: #e3f3e8; --y: #8a5a00; --y-bg: #fbf0d6; --r: #b3261e; --r-bg: #fbe4e2; }
+        --g: #17703c; --g-bg: #e3f3e8; --y: #8a5a00; --y-bg: #fbf0d6; --r: #b3261e; --r-bg: #fbe4e2;
+        --card: #fff; --pill-n: #eef1f5; --hover: #fff4ec; --grid: #e9ecef; --brand: #0c2340;
+        /* roster-by-year bar: one hue, light (freshmen) to dark (5th year+) */
+        --yr1: #c9d6e8; --yr2: #93abd0; --yr3: #5d7fb3; --yr4: #2f5591; --yr5: #0c2340; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #e6eaf0; --muted: #9aa5b2; --line: #2a3441; --bg: #0f141b; --card: #18202b; --pill-n: #242e3a; --hover: #2a2218;
+          --grid: #2a3441; --brand: #9cb8e0; --g: #5fd08a; --g-bg: #16301f; --y: #f0c24b; --y-bg: #33280f; --r: #ff8a80; --r-bg: #3a1a18;
+          --yr1: #2c3e57; --yr2: #3f5f8c; --yr3: #6286bd; --yr4: #93b0dc; --yr5: #cfdcf0; }
+  .field { filter: brightness(.82); }
+}
 * { box-sizing: border-box; }
 body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
 header { background: var(--navy); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 14px; border-bottom: 4px solid var(--orange); }
@@ -32,7 +41,7 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
          background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(255,255,255,.14) calc(10% - 1px) 10%), #3d7a47; }
 .field.st { height: 84px; }
 .los { position: absolute; left: 0; right: 0; border-top: 2px dashed rgba(242,101,34,.9); }
-.chip { position: absolute; transform: translate(-50%, -50%); background: #fff; border: 1.5px solid; border-radius: 7px;
+.chip { position: absolute; transform: translate(-50%, -50%); background: var(--card); border: 1.5px solid; border-radius: 7px;
         padding: 4px 8px 5px; min-width: 54px; text-align: center; cursor: pointer; font: inherit; color: var(--ink);
         box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .12s; }
 .chip:hover { transform: translate(-50%, -50%) scale(1.08); }
@@ -46,8 +55,8 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 .legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .pill.g { background: var(--g-bg); color: var(--g); } .pill.y { background: var(--y-bg); color: var(--y); } .pill.r { background: var(--r-bg); color: var(--r); }
-.pill.n { background: #eef1f5; color: var(--muted); }
-#panel { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; align-self: start; position: sticky; top: 16px;
+.pill.n { background: var(--pill-n); color: var(--muted); }
+#panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; align-self: start; position: sticky; top: 16px;
          max-height: calc(100vh - 32px); overflow-y: auto; }
 .big { display: flex; align-items: baseline; gap: 12px; margin: 2px 0 2px; }
 .big h3 { margin: 0; font-size: 22px; }
@@ -57,18 +66,18 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
   body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
   header { padding: 12px 14px; } header h1 { font-size: 18px; }
   .off { display: none !important; }
-  #tabs { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: #fff; border-top: 1px solid var(--line);
+  #tabs { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--card); border-top: 1px solid var(--line);
           padding-bottom: env(safe-area-inset-bottom); }
   #tabs button { flex: 1; border: 0; background: none; font: 600 13px system-ui, sans-serif; color: var(--muted); padding: 12px 0 14px;
                  border-top: 3px solid transparent; cursor: pointer; }
-  #tabs button[aria-current="page"] { color: var(--navy); border-top-color: var(--orange); }
+  #tabs button[aria-current="page"] { color: var(--brand); border-top-color: var(--orange); }
   #panel { position: fixed; inset: 64px 0 0 0; align-self: stretch; z-index: 30; max-height: none; border-radius: 16px 16px 0 0; border: 0;
            padding: 52px 16px calc(24px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(12,35,64,.25);
            transform: translateY(105%); transition: transform .25s ease-out; }
   body.sheet { overflow: hidden; }
   body.sheet #panel { transform: none; }
   body.sheet #scrim { display: block; position: fixed; inset: 0; z-index: 25; background: rgba(12,35,64,.45); }
-  body.sheet #close { display: block; position: fixed; top: 74px; right: 12px; z-index: 31; border: 1px solid var(--line); background: #fff;
+  body.sheet #close { display: block; position: fixed; top: 74px; right: 12px; z-index: 31; border: 1px solid var(--line); background: var(--card);
                       border-radius: 999px; padding: 6px 14px; font: 600 14px system-ui, sans-serif; color: var(--ink); cursor: pointer; }
 }
 @media (max-width: 900px) and (prefers-reduced-motion: reduce) { #panel { transition: none; } }
@@ -85,7 +94,7 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--line); }
 td { padding: 6px; border-bottom: 1px solid var(--line); }
-tr.click { cursor: pointer; } tr.click:hover, tr.click:focus { background: #fff4ec; outline: none; }
+tr.click { cursor: pointer; } tr.click:hover, tr.click:focus { background: var(--hover); outline: none; }
 tr.dim td { color: var(--muted); }
 .stars { color: var(--orange); letter-spacing: -1px; white-space: nowrap; }
 .back { background: none; border: 0; color: var(--orange); font: inherit; font-weight: 600; cursor: pointer; padding: 0; margin-bottom: 10px; }
@@ -100,10 +109,19 @@ summary { cursor: pointer; color: var(--orange); font-weight: 600; font-size: 13
 table.log { font-size: 13px; margin-top: 4px; font-variant-numeric: tabular-nums; }
 table.log th, table.log td { padding: 4px 5px; white-space: nowrap; }
 table.log td small { display: block; color: var(--muted); }
-.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-top: 20px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-top: 20px; }
 .card .sub { margin-bottom: 8px; }
 .card.alert { margin: 0 0 16px; background: var(--y-bg); border-color: #d9a21b; font-size: 14px; }
 .card.alert ul { margin: 6px 0 0; padding-left: 18px; } .card.alert a { color: inherit; }
+@media (min-width: 901px) { [data-tab="home"] { display: none; } }
+.home h4 { margin: 14px 0 6px; } .home ul { list-style: none; margin: 0; padding: 0; }
+.home li { padding: 6px 0; border-top: 1px solid var(--line); } .home li:first-child { border-top: 0; }
+.home button.row { all: unset; display: flex; justify-content: space-between; width: 100%; cursor: pointer; }
+.home a { color: inherit; font-weight: 600; text-decoration: none; }
+.yrbar { display: flex; gap: 2px; height: 14px; margin: 4px 0 6px; }
+.yrbar i { display: block; border-radius: 3px; min-width: 4px; }
+.yrkey { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+.yrkey span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; background: var(--c); }
 .class-head { margin: 22px 0 0; font-size: 16px; }
 .updated { font-size: 12px; color: var(--muted); margin: 2px 0 10px; }
 .updated.late { color: var(--y); font-weight: 600; }
@@ -117,9 +135,9 @@ footer summary { cursor: pointer; display: inline; } footer ul { margin: 6px 0 0
 .summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
 .chart { position: relative; margin: 4px 0 12px; outline: none; }
 .chart:focus-visible { box-shadow: 0 0 0 2px var(--orange); border-radius: 6px; }
-.chart svg { width: 100%; height: auto; display: block; }
+.chart svg { width: 100%; height: auto; display: block; } .chart svg text { fill: var(--muted); }
 .chart text { font: 11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--muted); }
-.tip { position: absolute; top: 0; pointer-events: none; background: #fff; border: 1px solid var(--line); border-radius: 6px;
+.tip { position: absolute; top: 0; pointer-events: none; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
        padding: 6px 9px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); white-space: nowrap; display: none; }
 .tip b { display: block; font-size: 15px; color: var(--ink); }
 .res-W { color: var(--g); font-weight: 600; } .res-L { color: var(--r); font-weight: 600; }
@@ -132,6 +150,7 @@ footer summary { cursor: pointer; display: inline; } footer ul { margin: 6px 0 0
 <main>
   <section>
     <div class="card alert" id="alerts" role="status" hidden></div>
+    <div class="card home" data-tab="home"><h2>Overview</h2><div id="home"></div></div>
     <div data-tab="grades">
     <h2>Offense</h2>
     <div class="field" id="off"><div class="los" style="top:13%"></div></div>
@@ -178,7 +197,7 @@ footer summary { cursor: pointer; display: inline; } footer ul { margin: 6px 0 0
 <button id="close" type="button" aria-label="Close details">✕ Close</button>
 <footer id="foot"></footer>
 <nav id="tabs" aria-label="Sections">
-  <button data-go="grades">Grades</button><button data-go="needs">Needs</button><button data-go="match">Matchup</button><button data-go="season">Season</button><button data-go="news">News</button>
+  <button data-go="home">Home</button><button data-go="grades">Grades</button><button data-go="needs">Needs</button><button data-go="match">Matchup</button><button data-go="season">Season</button><button data-go="news">News</button>
 </nav>
 <script>
 const ALL = /*DATA*/null;  // {season: {...that season's data}}
@@ -275,7 +294,7 @@ document.getElementById("close").onclick = document.getElementById("scrim").oncl
 addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("sheet")) closeSheet(); });
 
 // phones show one section at a time, picked from the bottom tab bar (no effect on desktop)
-let tab = "grades";
+let tab = "home";
 function setTab(t) {
   const has = t2 => [...document.querySelectorAll(`[data-tab="${t2}"]`)].some(e => !e.hidden);
   document.querySelectorAll("#tabs button").forEach(b => b.hidden = !has(b.dataset.go));  // e.g. no Needs/News for past seasons
@@ -298,6 +317,29 @@ function classTable(list) {
         r.note ? ` <small>${esc(r.note)}</small>` : ""}</td><td>${esc(r.school)}<br><small>${esc([r.city, r.state].filter(Boolean).join(", "))}</small></td>
        <td class="stars">${stars(r.stars)}<br><small>#${r.ranking ?? "–"} nat'l</small></td></tr>`).join("") + `</table>`;
   }).join("");
+}
+
+// players at `pos` by year in school (from their first recruiting class) + incoming commits; walk-ons have no year
+const STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, OL: 5, DL: 4, LB: 3, CB: 2, S: 2, ST: 0 };
+const YRS = [["FR", y => y === 1], ["SO", y => y === 2], ["JR", y => y === 3], ["SR", y => y === 4], ["5th+", y => y >= 5]];
+function mix(pos) {
+  const ps = D.players.filter(p => p.group === pos);
+  const counts = YRS.map(([, f]) => ps.filter(p => p.yr && f(p.yr)).length);
+  const incoming = D.transfers.next ? D.incoming.filter(r => r.group === pos && r.status !== "flipped" && r.year === D.season + 1).length : 0;
+  // replacements in the pipeline: freshmen + sophomores + next year's class; fewer of them than starters = thin
+  const young = counts[0] + counts[1] + incoming;
+  return { counts, incoming, unknown: ps.filter(p => !p.yr).length, young, thin: STARTERS[pos] > 0 && young < STARTERS[pos] };
+}
+function mixHtml(pos) {
+  const m = mix(pos), total = m.counts.reduce((a, b) => a + b, 0);
+  if (!total) return "";
+  return `<h4>Roster by year${m.thin ? ` <span class="pill y">thin pipeline</span>` : ""}</h4>
+    <div class="yrbar" role="img" aria-label="${YRS.map(([l], i) => `${m.counts[i]} ${l}`).join(", ")}">${
+      m.counts.map((n, i) => n ? `<i style="flex:${n};background:var(--yr${i + 1})"></i>` : "").join("")}</div>
+    <div class="yrkey">${YRS.map(([l], i) => `<span style="--c:var(--yr${i + 1})">${l} ${m.counts[i]}</span>`).join("")}</div>
+    <p class="updated">${D.transfers.next ? `Incoming ${D.season + 1}: ${m.incoming} · ` : ""}${m.young} underclassmen${
+      D.transfers.next ? " + incoming" : ""} vs ${STARTERS[pos]} starter${STARTERS[pos] === 1 ? "" : "s"}${
+      m.unknown ? ` · ${m.unknown} without a recruiting record (walk-ons) not counted` : ""}</p>`;
 }
 
 function showGroup(pos) {
@@ -323,6 +365,7 @@ function showGroup(pos) {
       `<div><span>${esc(m.metric)} <b>${fmt(m.metric, m.value)}</b></span><span>${f1(m.score)}</span></div>`).join("")
       : `<div>No player-level data for this group</div>`) + `</div>`;
   }
+  h += mixHtml(pos);
   h += `<h4>Roster (${players.length})</h4>`;
   h += players.length ? `<table><tr><th>#</th><th>Player</th><th>${pos === "OL" ? `${D.season} penalties` : `${D.season} stats`}</th><th>Recruit</th></tr>` + players.map(p => {
     const line = statLine(p);
@@ -388,7 +431,7 @@ function renderNeeds() {
       const commits = D.incoming.filter(r => r.group === pos && r.status !== "flipped"), signed = commits.filter(r => r.status === "signed").length;
       const adding = [commits.length && `${commits.length} commit${commits.length > 1 ? "s" : ""}${signed ? ` (${signed} signed)` : ""}`,
                       n(t.in, pos) && `${n(t.in, pos)} transfer${n(t.in, pos) > 1 ? "s" : ""}`].filter(Boolean).join(" + ") || "—";
-      return `<tr class="click" tabindex="0" data-pos="${pos}"><td>${NAMES[pos]} <span class="pill ${tier(g.grade)}">${f1(g.grade)}</span></td>
+      return `<tr class="click" tabindex="0" data-pos="${pos}"><td>${NAMES[pos]} <span class="pill ${tier(g.grade)}">${f1(g.grade)}</span>${mix(pos).thin ? `<br><span class="pill y">thin pipeline</span>` : ""}</td>
         <td>${[n(t.out, pos) && `${n(t.out, pos)} in portal`, yrs(pos, y => y >= 5) && `${yrs(pos, y => y >= 5)} out of eligibility`,
                yrs(pos, y => y === 4) && `${yrs(pos, y => y === 4)} 4th-year${yrs(pos, y => y === 4) > 1 ? "s" : ""}`].filter(Boolean).join("<br>") || "—"}</td><td>${adding}</td>
         <td>${top ? `${esc(top.name)} <span class="stars">${stars(top.stars)}</span><br><small>${esc(top.origin)}</small>` : "—"}</td></tr>`;
@@ -406,11 +449,11 @@ function rankChart(pts) {
   const x = i => L + i * (W - L - R) / Math.max(pts.length - 1, 1), y = r => T + (r - 1) / (ymax - 1) * (H - T - B);
   const step = ymax > 60 ? 25 : 10, ticks = [1, ...Array.from({ length: Math.floor(ymax / step) }, (_, i) => (i + 1) * step)];
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="FBS Elo rank after each game, from ${ord(pts[0].elo_rank)} to ${ord(pts.at(-1).elo_rank)}">`;
-  s += ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="#e9ecef"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`).join("");
+  s += ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--grid)"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`).join("");
   s += pts.map((p, i) => `<text x="${x(i)}" y="${H - 10}" text-anchor="middle">${p.wk}</text>`).join("");
   s += `<line class="xh" y1="${T}" y2="${H - B}" stroke="#9aa3ad" stroke-width="1" visibility="hidden"/>`;
-  s += `<path d="${pts.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.elo_rank)}`).join("")}" fill="none" stroke="var(--navy)" stroke-width="2"/>`;
-  s += pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.elo_rank)}" r="4.5" stroke="var(--navy)" stroke-width="2" fill="${p.res[0] === "W" ? "var(--navy)" : "#fff"}"/>`).join("");
+  s += `<path d="${pts.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.elo_rank)}`).join("")}" fill="none" stroke="var(--brand)" stroke-width="2"/>`;
+  s += pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.elo_rank)}" r="4.5" stroke="var(--brand)" stroke-width="2" fill="${p.res[0] === "W" ? "var(--brand)" : "var(--card)"}"/>`).join("");
   s += `<text x="${x(pts.length - 1) + 9}" y="${y(pts.at(-1).elo_rank) + 4}" style="fill:var(--ink);font-weight:600">${ord(pts.at(-1).elo_rank)}</text></svg>`;
   const box = document.createElement("div");
   box.className = "chart"; box.tabIndex = 0;
@@ -440,9 +483,11 @@ function rankChart(pts) {
   return box;
 }
 
+const pollPill = (label, v) => `<span class="pill ${v ? "g" : "n"}">${label} ${v ? "#" + v : "unranked"}</span>`;
+
 function renderSeason() {
+  const pill = pollPill;
   const box = document.getElementById("seasonbox"), games = D.games, last = games.filter(g => g.elo_rank).at(-1);
-  const pill = (label, v) => `<span class="pill ${v ? "g" : "n"}">${label} ${v ? "#" + v : "unranked"}</span>`;
   box.innerHTML = `<div class="summary">${pill("AP", D.polls["AP Top 25"])}${pill("CFP", D.polls["Playoff Committee Rankings"])}
     ${last ? `<span class="pill n">Elo ${ord(last.elo_rank)} of ${D.fbs_teams} FBS</span>` : ""}</div>
     <p class="sub">Power ranking: Auburn's Elo rank among FBS teams after each game · filled dot = win, hollow = loss</p>
@@ -468,7 +513,7 @@ function gameLog(p, cat, open) {
 function showPlayer(id, pos) {
   const p = D.players.find(x => x.id === id), r = p.recruit;
   let h = `<button class="back">← ${NAMES[pos]}</button>
-    <div class="big"><h3>${esc(p.name)}</h3><span class="n" style="color:var(--navy)">#${p.jersey ?? ""}</span></div>
+    <div class="big"><h3>${esc(p.name)}</h3><span class="n" style="color:var(--brand)">#${p.jersey ?? ""}</span></div>
     <p class="sub">${esc(p.pos)} · ${ht(p.ht)}${p.wt ? ", " + p.wt + " lb" : ""}${p.home ? " · " + esc(p.home) : ""}</p><div class="kv">`;
   if (r) h += `<div><small>Recruit</small><b class="stars">${stars(r.stars)}</b></div><div><small>Rating</small><b>${r.rating?.toFixed(4) ?? "–"}</b></div>
     <div><small>Nat'l rank</small><b>${r.ranking ?? "–"}</b></div><div><small>Class</small><b>${r.year}</b></div>`;
@@ -546,6 +591,22 @@ function renderNews() {
 
 // how stale each part may get before it's flagged (hours): news every 3h, portal daily, the rest weekly
 const LATE = { news: 7, needs: 30, grades: 8 * 24, season: 8 * 24 };
+function renderHome() {
+  const last = D.games.at(-1), nx = D.next_game, live = !!D.transfers.next;
+  const weak = Object.keys(D.groups).sort((a, b) => D.groups[a].grade - D.groups[b].grade).slice(0, 3);
+  const thin = live ? Object.keys(D.groups).filter(p => mix(p).thin) : [];
+  const row = pos => `<li><button class="row" data-pos="${pos}"><span>${NAMES[pos]}</span><span class="pill ${tier(D.groups[pos].grade)}">${f1(D.groups[pos].grade)}</span></button></li>`;
+  document.getElementById("home").innerHTML = `<div class="summary"><span class="pill n">${esc(D.season)} · ${esc(D.record)}</span>
+      ${pollPill("AP", D.polls["AP Top 25"])}${pollPill("CFP", D.polls["Playoff Committee Rankings"])}</div>
+    <p class="sub">${nx ? `Next game: ${nx.wk === "Bowl" ? "bowl" : "week " + nx.wk}, ${nx.home ? "vs" : "at"} ${esc(nx.team)}`
+      : last ? `Last game: ${esc(last.opp)} · ${esc(last.res)}` : ""}</p>
+    <h4>Weakest groups</h4><ul>${weak.map(row).join("")}</ul>
+    ${thin.length ? `<h4>Thin pipeline <small class="updated">(fewer young players + commits than starters)</small></h4><ul>${thin.map(row).join("")}</ul>` : ""}
+    ${(D.news || []).length ? `<h4>Latest news</h4><ul>${D.news.slice(0, 3).map(n => `<li><a href="${/^https?:\/\//.test(n.link) ? esc(n.link) : "#"}"
+      target="_blank" rel="noopener">${esc(n.title)}</a><br><small class="updated">${esc(n.source)}</small></li>`).join("")}</ul>` : ""}`;
+  document.querySelectorAll("#home button.row").forEach(b => b.onclick = () => { showGroup(b.dataset.pos); reveal(); });
+}
+
 function renderUpdated() {
   const live = !!D.transfers.next;  // past seasons never refresh, so they're never "late"
   document.querySelectorAll("[data-upd]").forEach(el => {
@@ -572,6 +633,7 @@ function load(y) {
   renderNews();
   renderMatchup();
   renderUpdated();
+  renderHome();
   setTab(tab);
   showGroup(current || Object.entries(D.groups).sort((a, b) => a[1].grade - b[1].grade)[0][0]);  // open on the weakest group
 }

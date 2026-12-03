@@ -30,12 +30,13 @@ jobs:
     env:
       CFBD_KEY: ${{ secrets.CFBD_KEY }}
       SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}   # phone alerts; skipped if unset
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0          # full history, so the page can show when recruit_status.csv was last edited
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -53,7 +54,7 @@ jobs:
           echo "Mode: $m"
 
       - name: Restore database
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: auburn.db
           key: db-${{ github.run_id }}
@@ -77,10 +78,12 @@ jobs:
             *)         echo "::error::Unknown mode '$m'"; exit 1 ;;
           esac
           python site.py
+          # not on build runs: the database (and its record of what was already sent) isn't saved after those
+          if [ "$m" != build ]; then python notify.py || echo "::warning::notify.py failed"; fi
 
       - name: Save database
         if: steps.mode.outputs.mode != 'build' && steps.run.outputs.skip != '1'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: auburn.db
           key: db-${{ github.run_id }}
